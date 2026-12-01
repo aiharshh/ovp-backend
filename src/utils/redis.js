@@ -28,6 +28,19 @@ if(process.env.REDIS_URL && process.env.REDIS_URL.trim()){
     });
 }
 // Wrapper for getCache and setCache
- 
+ const getCache = async(key) => {
+    if(!redisClient || !isRedisReady){
+        return null;
+    }
+    try{
+        const data = await redisClient.get(key)
+        return data ? JSON.parse(data) : null;
+    }
+    catch(error) {
+        return null;
+    }
+}
+
+
 
 export { redisClient, getCache, setCache };
