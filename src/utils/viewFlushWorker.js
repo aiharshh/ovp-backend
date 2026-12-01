@@ -25,6 +25,7 @@ const startViewFlushWorker = (interval = 60000) => { // 60 seconds
                 await redisClient.srem("video:views:pending", videoId);
                 const viewsToAdd = parseInt(countStr, 10);
                 if (viewsToAdd > 0) {
+                    console.log(`[ViewFlushWorker] Video ${videoId}: +${viewsToAdd} views queued`);
                     bulkOps.push({
                         updateOne: {
                             filter: { _id: videoId },
