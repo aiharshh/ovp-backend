@@ -57,5 +57,59 @@ const setCache = async(key, value, ttlSeconds = 60) => {
         return false;
     }
 }
+// We use invalidate pattern because we don't want unnecessary load on our system
+// So a user publishes a video and if users are on the channel page 
+// they won't be able to see the updated data for next 50 seconds,
+// so the user is seeing stale data which is outdated data
+// So whenever adta is created, updated or deleted immediatley erasing the old cached pages in redis
+// os that the next GET request fetched fresh data.
+const invalidateCachePattern = async(pattern) => {
+    if (!redisClient || !isRedisReady) return;
+    try {
+        const keys = await redisClient.keys(pattern);
+        // This will return an array of strings with videos:feed:1, videos:feed:2
+        if(keys.length>0){
+            await redisClient.unlink(...keys); //spread operator
+            // unlink removes the key name instantly in O(1) and frees the memory asynchronously in a background thread
+        }
+    } catch (error) {
+        return;
+    }
+}
 
-export { redisClient, getCache, setCache };
+const bufferVideoView = async(videoId) => {
+    if(!redisClient ||  !isRedisReady) return false;
+    try {
+        // incr atomic counter
+
+        // so if there is a user who watched A video 400 times and video B 50 times
+        // this will increase redis counts of viewCount A = 400 and viewCount B = 50
+        // So now when 60 seconds are completed the redis will find the video A and B
+        // but what if we have 100 million videos? it will have to scan everything
+        // hence we use the .sadd which adds the video temporary in the set 
+        // and that set stores the videoId of A and B and now we don't have to lookup
+        // 100 million videos because we have a robust architecture.
+
+        const viewKey = `video:views:${videoId}`;
+        const pendingSetKey = 'video:views:pending';
+        await Promise.all([
+            redisClient.incr(viewKey),
+            redisClient.sadd(pendingSetKey, String(videoId))
+        ])
+        // AI did it await redisClient.incr and .sadd
+        // but I cut down the network latency down by doing
+        //  Promise.all directly so it runs parallely
+        return true;
+    } catch (error) {
+        console.error('Failed to buffer video view:', error);
+        return false;
+    }
+}
+
+export {
+    redisClient,
+    getCache,
+    setCache,
+    invalidateCachePattern,
+    bufferVideoView
+};

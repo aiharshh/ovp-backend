@@ -6,7 +6,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { deleteFile, uploadFile } from "../utils/storage.js";
 import { upload } from "../middlewares/multer.middleware.js";
-import { setCache, getCache } from "../utils/redis.js";
+import { setCache, getCache, invalidateCachePattern, bufferVideoView } from "../utils/redis.js";
 
 const getAllVideos = asyncHandler(async (req, res) => {
     const { page = 1, limit = 10, query, sortBy, sortType, userId } = req.query;
@@ -206,6 +206,8 @@ const publishAVideo = asyncHandler( async(req, res)=> {
         isPublished: true
     });
 
+    await invalidateCachePattern("videos:feed:*"); // from redis
+
     return res
     .status(201)
     .json(
@@ -282,12 +284,15 @@ const getVideoById = asyncHandler( async(req, res)=> {
     if(!video?.length){
         throw new ApiError(404, "Video doesn't exists");
     }
-
-    await Video.findByIdAndUpdate(videoId, {
-        $inc: {
-            views: 1
-        }
-    });
+    const buffered = await bufferVideoView(videoId);
+    
+    if (!buffered) {
+        await Video.findByIdAndUpdate(videoId, {
+            $inc: {
+                views: 1
+            }
+        });
+    }
 
     return res
     .status(200)
@@ -339,6 +344,8 @@ const updateVideo = asyncHandler( async(req, res)=> {
     { new: true }
     );
 
+    await invalidateCachePattern("videos:feed:*"); // from REDIS
+
     return res
         .status(201)
         .json(
@@ -375,6 +382,8 @@ const deleteAVideo = asyncHandler( async(req, res)=> {
     await deleteFile(thumbnailPublicId, "image")
 
     await Video.findByIdAndDelete(videoId);
+
+    await invalidateCachePattern("videos:feed:*"); // from redis
 
     return res
     .status(200)
@@ -414,6 +423,7 @@ const toggleVideoVisibility = asyncHandler( async(req, res) => {
     await video.save(
         { validateBeforeSave : false }
     );
+    await invalidateCachePattern("videos:feed:*"); // from redis
 
     return res
     .status(200)
