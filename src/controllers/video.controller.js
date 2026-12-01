@@ -16,6 +16,30 @@ const getAllVideos = asyncHandler(async (req, res) => {
     // into server RAM at once. The server CPU spikes to 100%, RAM runs out, and the backend crashes for every user.
     // That is why Pagination is non - negotiable
 
+    // Here we will put redis in, 
+    // Redis will be here so we will check the cache first from req.query,
+    // Now we will make a dynamic key from all things like page, limit, etc
+
+    const cacheKey = `videos:feed:${page}:${limit}:${query || ""}
+                    :${sortBy || "createdAt"}
+                    :${sortType || "desc"}
+                    :${userId || "all"}`;
+    // cacheKey is a string so no need to check if(cacheKey)
+    const cachedVideos = await getCache(cacheKey);
+    if(cachedVideos){
+        return res
+            .status(200)
+            .json(
+                (new ApiResponse
+                    (
+                        200,
+                        cachedVideos,
+                        "Videos fetched from Cache"
+                    )
+                )
+            )
+    }
+
     const pipeline = [];
     // If user searched for something, push a search stage!
     // If user filtered by creator, push a creator stage!
@@ -117,7 +141,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
         options // tells it which page and how many cards per page
     )
 
-    await setCache(cacheKey, videos, 60);
+
     
     return res
     .status(200)
