@@ -41,6 +41,15 @@ if(process.env.REDIS_URL && process.env.REDIS_URL.trim()){
     }
 }
 
-
+const setCache = async(key, value, ttlSeconds = 60) => {
+    if (!redisClient || !isRedisReady) return false;
+    try{
+        await redisClient.set(key, JSON.stringify(value), "EX", ttlSeconds);
+        return true;
+    }
+    catch(error){
+        return false;
+    }
+}
 
 export { redisClient, getCache, setCache };
