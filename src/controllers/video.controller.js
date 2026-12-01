@@ -6,6 +6,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { deleteFile, uploadFile } from "../utils/storage.js";
 import { upload } from "../middlewares/multer.middleware.js";
+import { setCache, getCache } from "../utils/redis.js";
 
 const getAllVideos = asyncHandler(async (req, res) => {
     const { page = 1, limit = 10, query, sortBy, sortType, userId } = req.query;
@@ -116,6 +117,8 @@ const getAllVideos = asyncHandler(async (req, res) => {
         options // tells it which page and how many cards per page
     )
 
+    await setCache(cacheKey, videos, 60);
+    
     return res
     .status(200)
     .json(
