@@ -141,7 +141,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
         options // tells it which page and how many cards per page
     )
 
-
+    await setCache(cacheKey, videos, 60);
     
     return res
     .status(200)
