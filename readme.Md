@@ -1,7 +1,7 @@
 # 🎬 TwiTube: Online Video Platform (OVP) & Microblogging Engine
 [Link](https://twitube-backend-0o2g.onrender.com/api/v1)
 
-A production-grade, highly scalable backend engine for **TwiTube** — a hybrid platform merging high-throughput **Online Video Streaming (OVP)** with real-time **Social Microblogging (Twitter-style feeds)**. Built from first principles using **Node.js, Express.js, MongoDB, and Cloudinary**, engineered with enterprise security, dual-token JWT authentication, multi-stage aggregation pipelines, database indexing, rate limiting, and centralized error handling.
+A production-grade, highly scalable backend engine for **TwiTube** — a hybrid platform merging high-throughput **Online Video Streaming (OVP)** with real-time **Social Microblogging (Twitter-style feeds)**. Built from first principles using **Node.js, Express.js, MongoDB, Redis, AWS S3, and Cloudinary**, engineered with dual-token JWT authentication, multi-stage aggregation pipelines, write-behind view buffering, database indexing, rate limiting, and Docker containerization.
 
 > 📐 **Data Model Architecture:** [Eraser.io Database Diagram](https://app.eraser.io/workspace/YtPqZ1VogxGy1jzIDkzj?origin=share)
 
@@ -10,20 +10,21 @@ A production-grade, highly scalable backend engine for **TwiTube** — a hybrid 
 ## 🚀 Tech Stack & Tools
 
 - **Runtime & Framework:** Node.js (ES6+ Modules), Express.js (v5)
-- **Database & ODM:** MongoDB, Mongoose (v9), `mongoose-aggregate-paginate-v2`
-- **Authentication & Security:** JWT (Access & Refresh Tokens), bcrypt (Password Hashing), Helmet (HTTP Header Hardening), `express-rate-limit` (DDoS & Brute-force Prevention)
-- **File & Media Storage:** Multer (Local disk buffer), Cloudinary SDK (Image & Video CDN Uploads, Transcoding & Asset Lifecycle)
-- **Utilities:** Cookie-Parser, CORS, Prettier, Nodemon
+- **Database & Caching:** MongoDB Atlas, Mongoose (v9), `mongoose-aggregate-paginate-v2`, Redis (`ioredis` / Upstash)
+- **Cloud Storage & CDN:** AWS S3 (`@aws-sdk/client-s3`), Cloudinary SDK, Multer (Local disk buffer)
+- **Authentication & Security:** JWT (Access & Refresh Tokens), bcrypt (10 rounds), Helmet (HTTP Header Hardening), `express-rate-limit` (Proxy-aware DDoS & Brute-force Guard)
+- **DevOps & Tooling:** Docker (`Dockerfile` + `.dockerignore`), Render CI/CD, Postman Collection, Prettier, Nodemon
 
 ---
 
 ## 🏗️ Architectural & Engineering Highlights
 
-- **JWT Dual-Token Rotation:** Short-lived access tokens (15m-1d) for stateless authorization coupled with securely stored, single-use rotating refresh tokens (10d) in HTTP-only cookies.
-- **Advanced Aggregation Pipelines:** Optimized relational joins using `$lookup`, `$facet`, `$unwind`, `$match`, and `$addFields` for fast subscriber counts, channel subscription state, view counter aggregations, and paginated comment trees.
-- **Atomic MongoDB Mutations:** Thread-safe, race-condition-resistant operations using `$addToSet` and `$pull` for playlist management and unique user subscriptions.
-- **Text & Compound Indexing:** Full-text inverted indexes on video titles and descriptions for high-speed search, paired with compound unique indexes (`{ subscriber: 1, channel: 1 }`) to eliminate duplicate database records.
-- **Media Asset Lifecycle Management:** Automated local disk cleanup via `fs.unlinkSync` upon Cloudinary delivery, with dedicated `resource_type: "video"` handling on media deletion.
+- **Redis Cache-Aside & Non-Blocking Invalidation:** Caches paginated video feeds in RAM with a 60s TTL for sub-millisecond reads (`getCache`/`setCache`), and uses non-blocking `UNLINK` pattern invalidation (`videos:feed:*`) across all video mutations to prevent stale data.
+- **Write-Behind View Buffering (`bulkWrite`):** Absorbs viral traffic spikes by buffering video views atomically in Redis (`INCR` + `SADD` in `Promise.all`), then flushing accumulated counts to MongoDB in a single `Video.bulkWrite()` batch every 60s using atomic `GETDEL` + `SREM` — with automatic fallback to MongoDB if Redis is offline.
+- **Pluggable Cloud Storage Adapter:** Implements the Adapter Pattern (`storage.js`) to toggle seamlessly between **AWS S3** (64 KB chunked `fs.createReadStream` pipelines) and **Cloudinary** via `STORAGE_PROVIDER` in `.env`, with automated local disk cleanup (`fs.unlinkSync`).
+- **JWT Dual-Token Rotation:** Short-lived access tokens (`15m–1d`) for stateless authorization coupled with securely stored, rotating refresh tokens (`10d`) in HTTP-only cookies.
+- **Advanced Aggregation Pipelines:** Optimized relational joins using `$lookup`, `$facet`, `$unwind`, `$match`, and `$addFields` for creator studio analytics, subscriber counts, watch history, and paginated comment feeds.
+- **Text & Compound Indexing:** Full-text inverted indexes on video titles and descriptions (`O(log N)` search), paired with compound unique indexes (`{ subscriber: 1, channel: 1 }`) to eliminate duplicate subscription race conditions.
 - **Enterprise Error Handling:** Standardized `ApiError` and `ApiResponse` envelopes with custom Express global error-handling middleware preventing stack-trace leaks in production.
 
 ---
@@ -69,7 +70,11 @@ src/
 │   ├── ApiError.js              # Standardized HTTP error class
 │   ├── ApiResponse.js           # Consistent JSON response envelope
 │   ├── asyncHandler.js          # Promise wrapper eliminating try/catch boilerplate
-│   └── cloudinary.js            # Media upload and deletion helpers
+│   ├── cloudinary.js            # Cloudinary upload and deletion helpers
+│   ├── redis.js                 # Resilient Redis cache & view buffer client
+│   ├── s3.js                    # AWS S3 streaming upload & delete adapter
+│   ├── storage.js               # Unified storage facade (Cloudinary | S3)
+│   └── viewFlushWorker.js       # 60s background batch flusher (Video.bulkWrite)
 ├── app.js                # Express app configuration & middleware pipeline
 ├── constants.js          # Global application constants
 └── index.js              # Application entry point & server listener
@@ -175,9 +180,22 @@ ACCESS_TOKEN_EXPIRY=1d
 REFRESH_TOKEN_SECRET=your_super_secret_refresh_token_key_here
 REFRESH_TOKEN_EXPIRY=10d
 
+# Storage Provider Selection (cloudinary | s3)
+STORAGE_PROVIDER=cloudinary
+
+# Cloudinary Config
 CLOUDINARY_CLOUD_NAME=your_cloudinary_name
 CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_API_SECRET=your_cloudinary_api_secret
+
+# AWS S3 Config (Optional - when STORAGE_PROVIDER=s3)
+AWS_REGION=ap-south-1
+AWS_ACCESS_KEY_ID=your_aws_access_key
+AWS_SECRET_ACCESS_KEY=your_aws_secret_key
+AWS_BUCKET_NAME=your_s3_bucket_name
+
+# Redis Caching & View Buffering (Optional - falls back to MongoDB if omitted)
+REDIS_URL=redis://localhost:6379
 ```
 
 ---
@@ -186,8 +204,8 @@ CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/your-username/youtube-clone-backend.git
-   cd youtube-clone-backend
+   git clone https://github.com/aiharshh/ovp-backend.git
+   cd ovp-backend
    ```
 
 2. **Install dependencies:**
@@ -198,16 +216,21 @@ CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 3. **Configure environment variables:**
    ```bash
    cp .env.sample .env
-   # Fill in your MongoDB connection string and Cloudinary credentials
+   # Fill in your MongoDB connection string, Redis URL, and Cloudinary/AWS credentials
    ```
 
-4. **Run the development server:**
+4. **Run locally (or with Docker):**
    ```bash
+   # Option A: Standard Node dev server
    npm run dev
+
+   # Option B: Production Docker Container
+   docker build -t twitube-backend .
+   docker run -p 8000:8000 --env-file .env twitube-backend
    ```
 
 5. **Verify the server is running:**
-   Visit `http://localhost:8000/api/v1/healthcheck` in your browser or Postman.
+   Visit `http://localhost:8000/api/v1/healthcheck` (or import `ovp-backend.postman_collection.json` into Postman).
 
 ---
 
