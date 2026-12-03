@@ -11,7 +11,7 @@ import {
 } from "../controllers/video.controller.js"
 
 import { upload } from "../middlewares/multer.middleware.js"
-import { verifyJWT } from "../middlewares/auth.middleware.js"
+import { optionalVerifyJWT, verifyJWT } from "../middlewares/auth.middleware.js"
 
 const router = Router();
 
@@ -28,7 +28,7 @@ router.route("/")
 
 router
     .route("/:videoId")
-    .get(getVideoById)
+    .get(optionalVerifyJWT, getVideoById)
     .patch(verifyJWT, upload.single("thumbnail"), updateVideo)
     .delete(verifyJWT, deleteAVideo);
 
