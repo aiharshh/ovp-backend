@@ -49,8 +49,28 @@ const getFollowingFeed = asyncHandler( async(req, res) => {
         )
 })
 
+const getExploreFeed = asyncHandler( async(req, res) => {
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = parseInt(req.query.limit, 10) || 10;
+
+    const feedData = await buildUnifiedFeed({
+        ownerFilter: {},
+        page,
+        limit
+    });
+
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                feedData,
+                "Explore feed fetched successfully"
+            )
+        )
+});
 
 export {
     getFollowingFeed,
-
+    getExploreFeed
 }
