@@ -64,6 +64,11 @@ const uploadOnS3 = async (localFilePath, folder = "media") => {
 const deleteFromS3 = async(fileKey) => {
     try{
         if(!fileKey) return null;
+        // If a full S3/Cloudfornt URL is passed, extract the key (e.g. "twitube/123/-video.mp4")
+        if(fileKey.startsWith("http")){
+            fileKey = decodeURIComponent(new URL(fileKey).pathname.slice(1));
+            // decodeURICompoment cleans the "Whatsapp Video.mp4" etc.
+        }
         const deleteParams = {
             Bucket: process.env.AWS_BUCKET_NAME,
             Key: fileKey

@@ -179,6 +179,9 @@ const removeVideoFromPlaylist = asyncHandler( async(req, res) => {
     }
 
     const playlist = await Playlist.findById(playlistId);
+    if(!playlist){
+        throw new ApiError(404, "Playlist doesn't exists");
+    }
 
     if (playlist.owner.toString() !== req.user?._id.toString()) {
         throw new ApiError(403, "You are not authorised")

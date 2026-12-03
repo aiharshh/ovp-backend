@@ -66,11 +66,25 @@ const setCache = async(key, value, ttlSeconds = 60) => {
 const invalidateCachePattern = async(pattern) => {
     if (!redisClient || !isRedisReady) return;
     try {
-        const keys = await redisClient.keys(pattern);
-        // This will return an array of strings with videos:feed:1, videos:feed:2
-        if(keys.length>0){
-            await redisClient.unlink(...keys); //spread operator
-            // unlink removes the key name instantly in O(1) and frees the memory asynchronously in a background thread
+        // const keys = await redisClient.keys(pattern);
+        // // This will return an array of strings with videos:feed:1, videos:feed:2
+        // if(keys.length>0){
+        //     await redisClient.unlink(...keys); //spread operator
+        //     // unlink removes the key name instantly in O(1) and frees the memory asynchronously in a background thread
+        // }
+
+
+        // This doesn't freezes when there are 1M+ keys in redis.
+        // finding a key from 1M keys directly from keys is too overwhelming.
+        // Hence this upgrade
+        const stream = redisClient.scanStream({
+            match: pattern,
+            count: 100
+        });
+        for await (const keys of stream){
+            if( keys.length > 0 ){
+                await redisClient.unlink(...keys);
+            }
         }
     } catch (error) {
         return;

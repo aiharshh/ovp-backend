@@ -20,10 +20,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
     // Redis will be here so we will check the cache first from req.query,
     // Now we will make a dynamic key from all things like page, limit, etc
 
-    const cacheKey = `videos:feed:${page}:${limit}:${query || ""}
-                    :${sortBy || "createdAt"}
-                    :${sortType || "desc"}
-                    :${userId || "all"}`;
+    const cacheKey = `videos:feed:${page}:${limit}:${query || ""}:${sortBy || "createdAt"}:${sortType || "desc"}:${userId || "all"}`;
     // cacheKey is a string so no need to check if(cacheKey)
     const cachedVideos = await getCache(cacheKey);
     if(cachedVideos){
@@ -394,11 +391,12 @@ const deleteAVideo = asyncHandler( async(req, res)=> {
         throw new ApiError(403, "You do not have permissino to delete the video");
     }
 
-    const videoPublicId = video.videoFile.split("/").pop().split(".")[0];
-    const thumbnailPublicId = video.thumbnail.split("/").pop().split(".")[0];
+    const isS3 = process.env.STORAGE_PROVIDER === "s3";
+    const videoTarget = isS3 ? video.videoFile : video.videoFile.split("/").pop().split(".")[0];
+    const thumbnailTarget = isS3 ? video.thumbnail : video.thumbnail.split("/").pop().split(".")[0];
 
-    await deleteFile(videoPublicId, "video")
-    await deleteFile(thumbnailPublicId, "image")
+    await deleteFile(videoTarget, "video");
+    await deleteFile(thumbnailTarget, "image");
 
     await Video.findByIdAndDelete(videoId);
 
