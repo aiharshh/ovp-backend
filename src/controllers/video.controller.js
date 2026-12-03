@@ -307,6 +307,13 @@ const updateVideo = asyncHandler( async(req, res)=> {
     if(!isValidObjectId(videoId)){
         throw new ApiError(400, "Invalid video Id");
     }
+    const video = await Video.findById(videoId);
+    if(!video){
+        throw new ApiError(404, "Video not found");
+    }
+    if (video.owner.toString() !== req.user?._id.toString()) {
+        throw new ApiError(403, "You are not authorized to update video");
+    }
     //TODO: update video details like title, description, thumbnail
     const { title, description } = req.body;
     // 1. Extract videoId and title and desc from req.params and req.body
@@ -344,6 +351,10 @@ const updateVideo = asyncHandler( async(req, res)=> {
     { new: true }
     );
 
+    if(video.thumbnail){
+        await deleteFile(video.thumbnail, "image");
+    }
+    
     await invalidateCachePattern("videos:feed:*"); // from REDIS
 
     return res
