@@ -38,6 +38,31 @@ describe("TwiTube API Smoke & Security Tests", () => {
         expect(res.body.success).toBe(false);
     });
 
+    it("GET /api/v1/feed rejects unauthenticated requests with 401", async () => {
+        const res = await request(app).get("/api/v1/feed");
+
+        expect(res.statusCode).toBe(401);
+        expect(res.body.success).toBe(false);
+    });
+
+    it("POST /api/v1/videos/presigned-url rejects unauthenticated requests with 401", async () => {
+        const res = await request(app)
+            .post("/api/v1/videos/presigned-url")
+            .send({ fileName: "demo.mp4", fileType: "video/mp4" });
+
+        expect(res.statusCode).toBe(401);
+        expect(res.body.success).toBe(false);
+    });
+
+    it("POST /api/v1/videos/confirm-upload rejects unauthenticated requests with 401", async () => {
+        const res = await request(app)
+            .post("/api/v1/videos/confirm-upload")
+            .send({ title: "Demo" });
+
+        expect(res.statusCode).toBe(401);
+        expect(res.body.success).toBe(false);
+    });
+
     // 3. Input Validation & Global Error Handler (Must return clean JSON 400, not HTML crash)
     it("GET /api/v1/videos/:videoId returns 400 JSON for invalid ObjectId", async () => {
         const res = await request(app).get("/api/v1/videos/not-a-valid-id");
