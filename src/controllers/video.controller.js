@@ -455,6 +455,24 @@ const getPresignedUploadUrl = asyncHandler( async(req, res) => {
     if(!fileName || !fileType){
         throw new ApiError(400, "FileName or FileType is invalid");
     }
+    const ALLOWED_MIME_TYPES = [
+        // Allowed Video Formats
+        "video/mp4",        // .mp4, .m4v, .m4p
+        "video/quicktime",  // .mov
+        "video/webm",       // .webm
+        "video/x-matroska", // .mkv
+        // Allowed Thumbnail Image Formats
+        "image/jpeg",       // .jpg, .jpeg
+        "image/png",        // .png
+        "image/webp"        // .webp
+    ];
+
+    if (!ALLOWED_MIME_TYPES.includes(fileType)) {
+        throw new ApiError(
+            400,
+            "Unsupported file format. Allowed: MP4, MOV, WebM, MKV, JPEG, PNG, WebP."
+        );
+    }
     const data = await generatePresignedUploadUrl(fileName, fileType, folder || "twitube");
     if(!data){
         throw new ApiError(500, "Internal Server Error");

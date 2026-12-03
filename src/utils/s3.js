@@ -119,5 +119,7 @@ export {
     generatePresignedUploadUrl
 }
 
+// When a real browser sends a PUT request straight to S3, remember to add a quick CORS rule in your AWS S3 Console ➔ twitube - media - harsh ➔ Permissions ➔ CORS allowing PUT and GET from your frontend domain(we can set that up in 30 seconds whenever you're ready!).
+
 //Node.js ──► 1. Raw S3 Bucket ──(S3 Event)──► 2.AWS Lambda / FFmpeg──►
 //      3.Processed S3 Bucket ──► 4. CloudFront CDN
