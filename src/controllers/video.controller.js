@@ -294,6 +294,14 @@ const getVideoById = asyncHandler( async(req, res)=> {
         });
     }
 
+    if(req.user?._id){
+        await User.findByIdAndUpdate(req.user._id, {
+            $addToSet: {
+                watchHistory: videoId
+            }
+        });
+    }
+
     return res
     .status(200)
     .json(
@@ -354,7 +362,7 @@ const updateVideo = asyncHandler( async(req, res)=> {
     if(video.thumbnail){
         await deleteFile(video.thumbnail, "image");
     }
-    
+
     await invalidateCachePattern("videos:feed:*"); // from REDIS
 
     return res

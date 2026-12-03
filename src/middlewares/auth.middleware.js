@@ -30,7 +30,10 @@ export const verifyJWT = asyncHandler( async(req, _, next) => {
 
 }) 
 
-
+// Optional verify jwt is for 
+// if the user has set a valid token, attach req.user so we can 
+// personalise isLiked and watchHistory. If they didn't send a token don't throw 401 
+// and allow then as a guest
 export const optionalVerifyJWT = asyncHandler( async(req, _, next) => {
     try{
         const token = req.cookies?.accessToken || req.header("Authorization")?.replace("Bearer ", "");
