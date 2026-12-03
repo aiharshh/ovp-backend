@@ -7,6 +7,7 @@ import { ApiResponse } from "../utils/ApiResponse.js"
 import { deleteFile, uploadFile } from "../utils/storage.js";
 import { upload } from "../middlewares/multer.middleware.js";
 import { setCache, getCache, invalidateCachePattern, bufferVideoView } from "../utils/redis.js";
+import { generatePresignedUploadUrl } from "../utils/s3.js";
 
 const getAllVideos = asyncHandler(async (req, res) => {
     const { page = 1, limit = 10, query, sortBy, sortType, userId } = req.query;
@@ -449,11 +450,57 @@ const toggleVideoVisibility = asyncHandler( async(req, res) => {
     )
 })
 
+const getPresignedUploadUrl = asyncHandler( async(req, res) => {
+    const { fileName, fileType, folder } = req.body;
+    if(!fileName || !fileType){
+        throw new ApiError(400, "FileName or FileType is invalid");
+    }
+    const data = await generatePresignedUploadUrl(fileName, fileType, folder || "twitube");
+    if(!data){
+        throw new ApiError(500, "Internal Server Error");
+    }
+    return res
+    .status(200)
+    .json(
+        new ApiResponse(200, data, "Presigned URL Generated")
+    )
+})
+
+const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
+    const { title, description, videoUrl, thumbnailUrl, duration} = req.body;
+    if(!title || !description || !videoUrl || !thumbnailUrl){
+        throw new ApiError(400, "Title, Desc, videoUrl or thumbnailUrl Missing")
+    }
+    const video = await Video.create({
+        title,
+        description,
+        videoFile: videoUrl,
+        thumbnail: thumbnailUrl,
+        duration: duration || 0,
+        owner: req.user?._id,
+        isPublished: true
+    })
+
+    await invalidateCachePattern("videos:feed:*");
+
+    return res
+    .status(201)
+    .json(
+        new ApiResponse(
+            201,
+            video,
+            "Video Published successfullt via direct upload"
+        )
+    )
+})
+
 export {
     publishAVideo,
     getVideoById,
     getAllVideos,
     updateVideo,
     deleteAVideo,
-    toggleVideoVisibility
+    toggleVideoVisibility,
+    getPresignedUploadUrl,
+    confirmDirectVideoUpload
 }

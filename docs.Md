@@ -73,3 +73,48 @@ Cloud-Agnostic Storage & Production Hardening: Engineered an Adapter Pattern sto
 Outcome: Shipped a live, verified production API (twitube-backend-0o2g.onrender.com/api/v1/healthcheck) backed by a 42-endpoint Postman suite, achieving sub-millisecond cached reads, zero OOM upload risks, and 100% passing CI (8/8 tests in 28ms).
 
 
+
+Let’s trace **exactly** what happens, second by second, when a user picks a **550 MB video** (`vacation.mp4`) on your website and clicks **Upload**:
+
+---
+
+### Second 0.0 — Step 1: Browser asks Render for an Upload Link
+- The browser does **NOT** send the 550 MB video yet!
+- It sends a tiny 50-byte JSON to your Render server:
+  ```text
+  POST /api/v1/videos/presigned-url
+  Body: { "fileName": "vacation.mp4", "fileType": "video/mp4" }
+  ```
+- Render runs `getSignedUrl()` (pure math, takes 0.1ms) and replies with:
+  - `uploadUrl`: `"https://twitube-media-harsh.s3.ap-south-1.amazonaws.com/twitube/1795-vacation.mp4?X-Amz-Signature=abc..."`
+  - `publicUrl`: `"https://twitube-media-harsh.s3.ap-south-1.amazonaws.com/twitube/1795-vacation.mp4"`
+
+---
+
+### Seconds 0.2 to 25.0 — Step 2: Browser uploads 550 MB DIRECTLY to Amazon S3
+- Now the browser opens a direct connection **straight to `uploadUrl` (Amazon S3 in Mumbai)** using an HTTP `PUT` request.
+- All **550 MB** fly straight from the **User's Laptop ➔ Amazon S3**.
+- Amazon checks the `?X-Amz-Signature=abc...` at the end of the URL, sees it's valid, and saves `twitube/1795-vacation.mp4` in your S3 bucket!
+- **Your Render server sees ZERO bytes of that 550 MB file!**
+
+---
+
+### Second 25.1 — Step 3: Browser tells Render "Upload Finished, Save Metadata!"
+- Once Amazon S3 finishes receiving the 550 MB and says `"200 OK"`, the browser sends one final tiny JSON to Render:
+  ```text
+  POST /api/v1/videos/confirm-upload
+  Body: {
+    "title": "Goa Vlog",
+    "description": "Trip to Goa",
+    "videoUrl": "https://twitube-media-harsh.s3.ap-south-1.amazonaws.com/twitube/1795-vacation.mp4",
+    "thumbnailUrl": "https://twitube-media-harsh.s3.ap-south-1.amazonaws.com/twitube/1795-thumb.jpg"
+  }
+  ```
+- Render saves this document in **MongoDB**, clears the Redis feed cache (`invalidateCachePattern`), and replies **`201 Created`**!
+
+---
+
+### 💡 Why is this brilliant?
+Render only handled **two tiny 200-byte JSON requests** (Step 1 and Step 3), while Amazon's massive servers handled the entire **550 MB video transfer** (Step 2)!
+
+Does that 3-step timeline make the whole thing crystal clear now? 🎯

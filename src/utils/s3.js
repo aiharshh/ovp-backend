@@ -1,4 +1,5 @@
 import { S3Client, PutObjectCommand, DeleteObjectCommand, S3, Bucket$ } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import fs from "fs";
 import path from "path";
 
@@ -84,7 +85,39 @@ const deleteFromS3 = async(fileKey) => {
     }
 };
 
-export { uploadOnS3, deleteFromS3}
+const generatePresignedUploadUrl = async (fileName, fileType, folder = "twitube") => {
+    // Render is a tiny front desk (512 MB RAM). Amazon S3 is a giant warehouse. Before, when a user uploaded a 500 MB video, they dumped it on Render's front desk (Multer), and Render had to carry it to S3. Two users uploading at once = Render crashes!
+    // Step 1 (POST /videos/presigned-url): The browser asks Render: "I want to upload vlog.mp4 (video/mp4)." Render uses your secret AWS keys to sign a temporary 5-minute VIP Pass (uploadUrl) and hands back { uploadUrl, fileKey, publicUrl }.
+    // Step 2 (PUT uploadUrl — Direct to AWS!): The browser uploads the 500 MB video directly to Amazon S3 using that uploadUrl. Zero bytes touch Render!
+    // Step 3 (POST /videos/confirm-upload): Once S3 finishes receiving the file, the browser sends the title, description, and publicUrl to Render, and confirmDirectVideoUpload saves the Video document in MongoDB and invalidates the Redis feed cache!
+    try {
+        const fileKey = `${folder}/${Date.now()}-${path.basename(fileName)}`;
+        const command = new PutObjectCommand({
+            Bucket: process.env.AWS_BUCKET_NAME,
+            Key: fileKey,
+            ContentType: fileType // eg. "video/mp4" or "image/jpg" required because S3 can stream thsi instead of forcing file to download
+        })
+
+        const uploadUrl = await getSignedUrl(s3Client, command, {
+            expiresIn: 300
+        });
+
+        const publicUrl = process.env.AWS_CLOUDFRONT_DOMAIN ?
+            `https://${process.env.AWS_CLOUDFRONT_DOMAIN}/${fileKey}` :
+            `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${fileKey}`;
+
+        return { uploadUrl, fileKey, publicUrl }
+    } catch (error) {
+        console.error("Presigned URL Error: ", error);
+        return null;
+    }
+}
+
+export {
+    uploadOnS3,
+    deleteFromS3, 
+    generatePresignedUploadUrl
+}
 
 //Node.js ──► 1. Raw S3 Bucket ──(S3 Event)──► 2.AWS Lambda / FFmpeg──►
 //      3.Processed S3 Bucket ──► 4. CloudFront CDN

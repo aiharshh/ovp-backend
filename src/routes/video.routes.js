@@ -7,11 +7,13 @@ import {
     getAllVideos,
     deleteAVideo,
     toggleVideoVisibility,
+    getPresignedUploadUrl,
+    confirmDirectVideoUpload
 
-} from "../controllers/video.controller.js"
+} from "../controllers/video.controller.js";
 
-import { upload } from "../middlewares/multer.middleware.js"
-import { optionalVerifyJWT, verifyJWT } from "../middlewares/auth.middleware.js"
+import { upload } from "../middlewares/multer.middleware.js";
+import { optionalVerifyJWT, verifyJWT } from "../middlewares/auth.middleware.js";
 
 const router = Router();
 
@@ -33,5 +35,7 @@ router
     .delete(verifyJWT, deleteAVideo);
 
 router.route("/toggle/publish/:videoId").patch(verifyJWT, toggleVideoVisibility);
+router.route("/presigned-url").post(verifyJWT, getPresignedUploadUrl);
+router.route("/confirm-upload").post(verifyJWT, confirmDirectVideoUpload);
 
 export default router;
