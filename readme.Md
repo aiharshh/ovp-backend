@@ -4,7 +4,8 @@
 
 A production-grade, highly scalable backend engine for **TwiTube** — a hybrid platform merging high-throughput **Online Video Streaming (OVP)** with real-time **Social Microblogging (Twitter-style feeds)**. Built from first principles using **Node.js, Express.js, MongoDB, Redis, AWS S3, and Cloudinary**, engineered with dual-token JWT authentication, multi-stage aggregation pipelines, write-behind view buffering, database indexing, rate limiting, and Docker containerization.
 
-> 📐 **Data Model Architecture:** [Eraser.io Database Diagram](https://app.eraser.io/workspace/YtPqZ1VogxGy1jzIDkzj?origin=share)
+> 📐 **Data Model Architecture:** [Eraser.io Database Diagram](https://app.eraser.io/workspace/Upkenpd5YgWwxvIfculx?origin=share)
+
 
 ---
 

@@ -275,7 +275,7 @@
             "body": {
               "mode": "formdata",
               "formdata": [
-                { "key": "title", "value": "My First YouTube Video", "type": "text" },
+                { "key": "title", "value": "My First TwiTube Video", "type": "text" },
                 { "key": "description", "value": "Full detailed description of video", "type": "text" },
                 { "key": "videoFile", "type": "file", "src": "" },
                 { "key": "thumbnail", "type": "file", "src": "" }
