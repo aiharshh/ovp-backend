@@ -29,3 +29,24 @@ export const verifyJWT = asyncHandler( async(req, _, next) => {
     }
 
 }) 
+
+
+export const optionalVerifyJWT = asyncHandler( async(req, _, next) => {
+    try{
+        const token = req.cookies?.accessToken || req.header("Authorization")?.replace("Bearer ", "");
+        if(!token){
+            return next(); // gets user continue with req.user = undefined
+        }
+        const decodedToken = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
+        const user = await User.findById(decodedToken?._id).select("-password -refreshToken")
+        if(user){
+            req.user = user;
+        }
+        return next();
+    }
+    catch(error){
+        // Invalid or expired token it means
+        // but we will still allow watching public video as guest hence simply send forward
+        return next();
+    }
+})
