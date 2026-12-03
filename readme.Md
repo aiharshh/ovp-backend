@@ -1,3 +1,4 @@
+[![TwiTube Backend CI](https://github.com/aiharshh/ovp-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/aiharshh/ovp-backend/actions/workflows/ci.yml)
 # 🎬 TwiTube: Online Video Platform (OVP) & Microblogging Engine
 [https://twiTube.com/healthcheck/](https://twitube-backend-0o2g.onrender.com/api/v1/healthcheck)
 
