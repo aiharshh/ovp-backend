@@ -14,11 +14,15 @@ const uploadFile = async( localFilePath, options = {}) => {
 
 // Unified Deletion Handler
 
-const deleteFile = async(publicIdOrKey, resourceType = "image") => {
-    if(isS3){
-        return await deleteFromS3(publicIdOrKey);
+const deleteFile = async (fileUrlOrId, resourceType = "image") => {
+    if (!fileUrlOrId) return null;
+    if (isS3) {
+        return await deleteFromS3(fileUrlOrId);
     }
-    return await deleteFromCloudinary(publicIdOrKey, resourceType);
+    const publicId = fileUrlOrId.startsWith("http")
+        ? fileUrlOrId.split("/").pop().split(".")[0]
+        : fileUrlOrId;
+    return await deleteFromCloudinary(publicId, resourceType);
 };
 
 export { uploadFile, deleteFile };
