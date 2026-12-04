@@ -282,6 +282,12 @@ const getVideoById = asyncHandler( async(req, res)=> {
     if(!video?.length){
         throw new ApiError(404, "Video doesn't exists");
     }
+    // a blunder patched when I found guest can see a private video
+    const fetchedVideo = video[0];
+    if(!fetchedVideo.isPublished && fetchedVideo.owner?._id.toString() !== req.user._id.toString()){
+        throw new ApiError(403, "Thie video is private!");
+    }
+
     const buffered = await bufferVideoView(videoId);
     
     if (!buffered) {
