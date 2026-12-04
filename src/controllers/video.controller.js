@@ -284,7 +284,7 @@ const getVideoById = asyncHandler( async(req, res)=> {
     }
     // a blunder patched when I found guest can see a private video
     const fetchedVideo = video[0];
-    if(!fetchedVideo.isPublished && fetchedVideo.owner?._id.toString() !== req.user._id.toString()){
+    if(!fetchedVideo.isPublished && fetchedVideo.owner?._id?.toString() !== req.user?._id?.toString()){
         throw new ApiError(403, "Thie video is private!");
     }
 
@@ -402,8 +402,11 @@ const deleteAVideo = asyncHandler( async(req, res)=> {
     const videoTarget = isS3 ? video.videoFile : video.videoFile.split("/").pop().split(".")[0];
     const thumbnailTarget = isS3 ? video.thumbnail : video.thumbnail.split("/").pop().split(".")[0];
 
-    await deleteFile(videoTarget, "video");
-    await deleteFile(thumbnailTarget, "image");
+    // await deleteFile(videoTarget, "video");
+    // await deleteFile(thumbnailTarget, "image");
+
+    await deleteFile(video.videoFile, "video");
+    await deleteFile(video.thumbnail, "image");
 
     await Video.findByIdAndDelete(videoId);
 

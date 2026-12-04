@@ -13,7 +13,7 @@ const uploadFile = async( localFilePath, options = {}) => {
 };
 
 // Unified Deletion Handler
-
+// no controller ever has to manually parse URLs again:
 const deleteFile = async (fileUrlOrId, resourceType = "image") => {
     if (!fileUrlOrId) return null;
     if (isS3) {

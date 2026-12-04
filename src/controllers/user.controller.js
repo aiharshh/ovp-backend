@@ -141,7 +141,8 @@ const loginUser = asyncHandler(async (req, res) => {
     const options = {
         httpOnly: true,
         secure: true,
-    }
+        sameSite: "none"
+    };
 
     return res.status(200)
         .cookie("accessToken", accessToken, options)
@@ -308,8 +309,7 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
     ).select(" -password ")
 
     if (oldAvatarUrl) {
-        const public_id = oldAvatarUrl.split("/").pop().split(".")[0];
-        await deleteFile(public_id);
+        await deleteFile(oldAvatarUrl);
     }
 
     return res
@@ -340,8 +340,7 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
     ).select(" -password ")
 
     if (oldCoverImage) {
-        const public_id = oldCoverImage.split("/").pop().split(".")[0];
-        await deleteFile(public_id);
+        await deleteFile(oldCoverImage);
     }
 
     return res
