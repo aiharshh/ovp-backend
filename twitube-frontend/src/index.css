@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  @apply bg-ink-800 text-mist font-sans antialiased selection:bg-discord-blurple/40 selection:text-white;
+}
+
+:focus-visible {
+  outline: 2px solid #5865f2;
+  outline-offset: 2px;
+}
+
+/* Discord-style slim scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #2b2d31;
+}
+::-webkit-scrollbar-thumb {
+  background: #1a1b1e;
+  border-radius: 4px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded px-4 py-2 text-sm font-medium transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-grad {
+    @apply bg-discord-blurple text-white hover:bg-discord-blurpleHover;
+  }
+  .btn-ghost {
+    @apply bg-[#383a40] text-[#dbdee1] hover:bg-[#43464d] hover:text-white;
+  }
+  .btn-on {
+    @apply bg-discord-blurple text-white;
+  }
+  .input {
+    @apply w-full rounded bg-ink-950 px-3.5 py-2.5 text-sm text-mist placeholder:text-[#80848e] border border-transparent focus:border-discord-blurple focus:outline-none;
+  }
+  .card {
+    @apply rounded-lg border border-ink-950/60 bg-ink-900 p-5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

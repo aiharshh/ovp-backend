@@ -38,6 +38,7 @@ src/
 ├── controllers/          # Business logic handlers
 │   ├── comment.controller.js
 │   ├── dashboard.controller.js
+│   ├── feed.controller.js
 │   ├── healthcheck.controller.js
 │   ├── like.controller.js
 │   ├── playlist.controller.js
@@ -61,6 +62,7 @@ src/
 ├── routes/               # Express REST route definitions
 │   ├── comment.routes.js
 │   ├── dashboard.routes.js
+│   ├── feed.routes.js
 │   ├── healthcheck.routes.js
 │   ├── like.routes.js
 │   ├── playlist.routes.js
@@ -113,10 +115,12 @@ src/
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/videos` | Public | Search, sort, and paginate videos (`?page=1&limit=10&query=...`) |
-| `POST` | `/videos` | Protected | Upload video file and thumbnail to Cloudinary |
-| `GET` | `/videos/:videoId` | Protected | Fetch video details, owner profile, and increment views |
-| `PATCH`| `/videos/:videoId` | Protected | Update title, description, or thumbnail |
-| `DELETE`| `/videos/:videoId` | Protected | Delete video and thumbnail from Cloudinary and DB |
+| `POST` | `/videos` | Protected | Upload video file and thumbnail via Multer to Storage Adapter |
+| `POST` | `/videos/presigned-url` | Protected | Generate 5-minute AWS S3 Presigned PUT URL (MIME-allowlisted) |
+| `POST` | `/videos/confirm-upload` | Protected | Save direct-to-S3 uploaded video metadata in MongoDB |
+| `GET` | `/videos/:videoId` | Public / Optional Auth | Fetch video details, owner profile, increment views, & append watchHistory |
+| `PATCH`| `/videos/:videoId` | Protected | Update title, description, or thumbnail (owner-verified) |
+| `DELETE`| `/videos/:videoId` | Protected | Delete video and thumbnail from S3/Cloudinary and DB |
 | `PATCH`| `/videos/toggle/publish/:videoId` | Protected | Toggle video public/private visibility |
 
 ### 4. Comments
@@ -166,6 +170,12 @@ src/
 | :--- | :--- | :--- | :--- |
 | `GET` | `/dashboard/stats` | Protected | Creator analytics (Total Views, Subscribers, Videos, Likes) |
 | `GET` | `/dashboard/videos` | Protected | Get all uploaded creator videos (published & unpublished drafts) |
+
+### 10. Unified Feed
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/feed` | Protected | Unified chronological timeline (Videos + Tweets) from subscribed channels |
+| `GET` | `/feed/explore` | Public | Global discovery timeline mixing Videos + Tweets across all creators |
 
 ---
 

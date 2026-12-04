@@ -363,6 +363,44 @@
               ]
             }
           }
+        },
+        {
+          "name": "Get Presigned Upload URL (Direct to S3)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"demo-vlog.mp4\",\n  \"fileType\": \"video/mp4\",\n  \"folder\": \"twitube\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/videos/presigned-url",
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "presigned-url"]
+            }
+          }
+        },
+        {
+          "name": "Confirm Direct Video Upload",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Direct S3 Upload Video\",\n  \"description\": \"Uploaded straight from browser to AWS S3!\",\n  \"videoUrl\": \"https://twitube-media-harsh.s3.ap-south-1.amazonaws.com/twitube/demo.mp4\",\n  \"thumbnailUrl\": \"https://twitube-media-harsh.s3.ap-south-1.amazonaws.com/twitube/thumb.jpg\",\n  \"duration\": 120\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/videos/confirm-upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["videos", "confirm-upload"]
+            }
+          }
         }
       ]
     },
@@ -812,6 +850,45 @@
               "raw": "{{baseUrl}}/dashboard/videos",
               "host": ["{{baseUrl}}"],
               "path": ["dashboard", "videos"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Feed",
+      "item": [
+        {
+          "name": "Get Following Feed",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/feed?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["feed"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Explore Feed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/feed/explore?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["feed", "explore"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
             }
           }
         }
