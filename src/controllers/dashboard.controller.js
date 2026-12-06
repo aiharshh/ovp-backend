@@ -35,27 +35,53 @@ const getChannelStats = asyncHandler( async(req, res) => {
     ])
 
 
-    const totalLikes = await Like.aggregate([
-        {
-            $lookup: {
-                from: "videos",
-                localField: "video",
-                foreignField: "_id",
-                as: "videoInfo"
-            }
-        },
-        {
-            $unwind: "$videoInfo"
-        },
+    // const totalLikes = await Like.aggregate([
+    //     {
+    //         $lookup: {
+    //             from: "videos",
+    //             localField: "video",
+    //             foreignField: "_id",
+    //             as: "videoInfo"
+    //         }
+    //     },
+    //     {
+    //         $unwind: "$videoInfo"
+    //     },
+    //     {
+    //         $match: {
+    //             "videoInfo.owner": new mongoose.Types.ObjectId(req.user._id)
+    //         }
+    //     },
+    //     {
+    //         $count: "totalLikes"
+    //     }
+    // ])
+
+    const likeStats = await Video.aggregate([
         {
             $match: {
-                "videoInfo.owner": new mongoose.Types.ObjectId(req.user._id)
+                owner: new mongoose.Types.ObjectId(req.user._id)
             }
         },
         {
-            $count: "totalLikes"
+            $lookup: {
+                from: "likes",
+                localField: "_id",
+                foreignField: "video",
+                as: "likes"
+            }
+        },
+        {
+            $group: {
+                _id: null,
+                totalLIkes: {
+                    $sum: {
+                        $size: "likes"
+                    }
+                }
+            }
         }
-    ])
+    ]);
 
     const channelStats = {
         totalSubscribers,
