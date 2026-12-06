@@ -8,6 +8,8 @@ import { deleteFile, uploadFile } from "../utils/storage.js";
 import { upload } from "../middlewares/multer.middleware.js";
 import { setCache, getCache, invalidateCachePattern, bufferVideoView } from "../utils/redis.js";
 import { generatePresignedUploadUrl } from "../utils/s3.js";
+import { Comment } from "../models/comment.models.js"
+import { Like } from "../models/like.models.js"
 
 const getAllVideos = asyncHandler(async (req, res) => {
     const { page = 1, limit = 10, query, sortBy, sortType, userId } = req.query;
@@ -409,6 +411,10 @@ const deleteAVideo = asyncHandler( async(req, res)=> {
     await deleteFile(video.thumbnail, "image");
 
     await Video.findByIdAndDelete(videoId);
+    await Promise.all([
+        Comment.deleteMany({ video: videoId }),
+        Like.deleteMany({ video: videoId })
+    ]);
 
     await invalidateCachePattern("videos:feed:*"); // from redis
 

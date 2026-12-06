@@ -3,6 +3,8 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Tweet } from "../models/tweet.models.js"
+import { Comment } from "../models/comment.models.js";
+import { Like } from "../models/like.models.js";
 
 const createTweet = asyncHandler(async(req, res)=>{
     // 1. So we need to first check if the user is logged in
@@ -164,6 +166,10 @@ const deleteTweet = asyncHandler(async(req, res)=>{
     }
 
     await Tweet.findByIdAndDelete(tweetId);
+    await Promise.all([
+        Comment.deleteMany({ tweet: tweetId }),
+        Like.deleteMany({ tweet: tweetId })
+    ]);
 
     return res
     .status(200)

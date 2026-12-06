@@ -4,39 +4,70 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 
-const toggleVideoLike = asyncHandler( async(req, res) => {
-
-    const { videoId } = req.params;
-    if(!isValidObjectId(videoId)){
-        throw new ApiError(400, "Video not found");
-    }
-    const existing = await Like.findOne({
-        likedBy: req.user._id,
-        video: videoId
-    })
-    // if Like exists unlike it
-    if(existing){
+const toggleLikeOnTarget = async (res, userId, targetFilter, label) => {
+    const existing = await Like.findOne({ likedBy: userId, ...targetFilter });
+    if (existing) {
         await Like.findByIdAndDelete(existing._id);
+    } 
+    else {
+        await Like.create({ likedBy: userId, ...targetFilter });
     }
-    // if Like doesn't exists then add like
-    else{
-        await Like.create({
-            likedBy: req.user?._id,
-            video: videoId
-        })
-    }
-
     return res
-    .status(200)
-    .json(
-        new ApiResponse(
-            200,
-            {},
-            existing ? "Unliked the video" : "Liked the video"
-        )
-    )
+        .status(200)
+        .json(
+            new ApiResponse(
+                200, 
+                {},
+                existing ? `Unliked ${label} successfully` : `Liked ${label} successfully`)
+        );
+};
 
-})
+// const toggleVideoLike = asyncHandler( async(req, res) => {
+
+//     const { videoId } = req.params;
+//     if(!isValidObjectId(videoId)){
+//         throw new ApiError(400, "Video not found");
+//     }
+//     const existing = await Like.findOne({
+//         likedBy: req.user._id,
+//         video: videoId
+//     })
+//     // if Like exists unlike it
+//     if(existing){
+//         await Like.findByIdAndDelete(existing._id);
+//     }
+//     // if Like doesn't exists then add like
+//     else{
+//         await Like.create({
+//             likedBy: req.user?._id,
+//             video: videoId
+//         })
+//     }
+
+//     return res
+//     .status(200)
+//     .json(
+//         new ApiResponse(
+//             200,
+//             {},
+//             existing ? "Unliked the video" : "Liked the video"
+//         )
+//     )
+
+// })
+
+const toggleVideoLike = asyncHandler(async (req, res) => {
+    const { videoId } = req.params;
+    if (!isValidObjectId(videoId)) {
+        throw new ApiError(400, "Invalid Video Id");
+    }
+    return toggleLikeOnTarget(
+        res,
+        req.user._id,
+        { video: videoId },
+        "video"
+    );
+});
 
 const toggleCommentLike = asyncHandler( async(req, res)=> {
     const {commentId} = req.params;
@@ -146,8 +177,15 @@ const getLikedVideos = asyncHandler( async(req, res) => {
         },
         {
             $addFields:{
-                likedVideos: {
+                likedVideo: {
                     $first: "$likedVideo"
+                }
+            }
+        },
+        {
+            $match: {
+                likedVideo: {
+                    $ne: null // $ne = not equal
                 }
             }
         }
