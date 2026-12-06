@@ -20,4 +20,7 @@ const likeSchema = mongoose.Schema({
 
 }, {timestamps: true})
 
+likeSchema.index({ video: 1 });
+likeSchema.index({ likedBy: 1 });
+
 export const Like = mongoose.model("Like", likeSchema)

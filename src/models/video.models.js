@@ -38,5 +38,6 @@ const videoSchema = new mongoose.Schema({
 
 videoSchema.plugin(mongooseAggregatePaginate)
 //Indexing things so that we get results fetched in O(logN) and not O(n)
+// Tokenizes words for fast keyword search.
 videoSchema.index({ title: "text", description: "text" });
 export const Video = mongoose.model("Video", videoSchema)

@@ -40,6 +40,9 @@ const toggleSubscription = asyncHandler( async(req, res)=>{
 
 const getUserChannelSubscribers = asyncHandler( async(req, res)=> {
     const { channelId } = req.params
+    if(!isValidObjectId(channelId)){
+        throw new ApiError(400, "Invalid ChannelId");
+    }
     const subscribers = await Subscription.aggregate([
         {
             $match: {
@@ -81,6 +84,9 @@ const getUserChannelSubscribers = asyncHandler( async(req, res)=> {
 
 const getSubscribedChannels = asyncHandler(async (req, res) => {
     const { subscriberId } = req.params
+    if (!isValidObjectId(subscriberId)) {
+        throw new ApiError(400, "Invalid Subscriber Id");
+    }
     
     const channels = await Subscription.aggregate([
         {

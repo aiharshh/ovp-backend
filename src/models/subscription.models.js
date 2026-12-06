@@ -12,6 +12,7 @@ const subscriptionSchema = new Schema({
     
 }, { timestamps : true })
 //Indexing things so that we get results fetched in O(logN) and not O(n)
+//Fast lookup + physically blocks duplicate subscriptions at DB level.
 subscriptionSchema.index(
     { subscriber: 1, channel: 1 },
     { unique: true }

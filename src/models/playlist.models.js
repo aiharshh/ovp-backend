@@ -22,4 +22,6 @@ const playlistSchema = new mongoose.Schema({
 
 }, { timestamps: true })
 
+playlistSchema.index({ owner: 1 });
+
 export const Playlist = new mongoose.model("Playlist", playlistSchema);

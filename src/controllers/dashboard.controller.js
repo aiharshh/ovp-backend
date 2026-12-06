@@ -74,9 +74,9 @@ const getChannelStats = asyncHandler( async(req, res) => {
         {
             $group: {
                 _id: null,
-                totalLIkes: {
+                totalLikes: {
                     $sum: {
-                        $size: "likes"
+                        $size: "$likes"
                     }
                 }
             }
@@ -87,7 +87,7 @@ const getChannelStats = asyncHandler( async(req, res) => {
         totalSubscribers,
         totalVideos: videoStats[0]?.totalVideos || 0,
         totalViews: videoStats[0]?.totalViews || 0,
-        totalLikes: totalLikes[0]?.totalLikes || 0
+        totalLikes: likeStats[0]?.totalLikes || 0
     };
 
     return res
