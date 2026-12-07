@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node -r dotenv/config --experimental-json-modules src/index.js",
     "dev": "nodemon -r dotenv/config --experimental-json-modules src/index.js",
+    "lint": "eslint src/",
     "test": "vitest run"
   },
   "keywords": [
@@ -22,6 +23,8 @@
   "author": "Harsh Hublikar",
   "license": "ISC",
   "devDependencies": {
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "nodemon": "^3.1.14",
     "prettier": "^3.9.6",
     "supertest": "^7.3.2",

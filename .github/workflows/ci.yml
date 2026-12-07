@@ -27,6 +27,9 @@ jobs:
       - name: Syntax check all source files
         run: node --check src/index.js src/app.js src/controllers/*.js src/routes/*.js src/models/*.js src/middlewares/*.js src/utils/*.js
 
+      - name: Lint source files (catch undefined vars & bugs)
+        run: npm run lint
+
       - name: Run automated API & unit tests
         run: npm test
         env:
