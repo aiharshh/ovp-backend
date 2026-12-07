@@ -116,7 +116,7 @@ const loginUser = asyncHandler(async (req, res) => {
     // if password matches then access and refresh token
     // send cookie
 
-    const { email, username, password } = req.body;
+    const { email, username, password } = req.body ?? {};
     if (!(username || email)) {
         throw new ApiError(400, "username or email is required")
     }

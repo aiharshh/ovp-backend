@@ -73,13 +73,22 @@ app.use("/api/v1/feed", feedRouter)
 
 // 6. Global Error Handling Middleware - always at end
 app.use((err, req, res, next) => {
-    const statusCode = err.statusCode || 500;
+    let statusCode = err.statusCode || 500;
+    let message = err.message || "Internal Server Error";
+
+    // Map MongoDB Duplicate Key error (E11000) to 409 Conflict
+    if(err.code === 11000) {
+        statusCode = 409;
+        const field = Object.keys(err.keyPattern || {})[0] || "field";
+        message = `Duplicate value for ${field}`;
+    }
+
     return res
         .status(statusCode)
         .json({
             statusCode,
             data: null,
-            message: err.message || "Internal Server Error",
+            message,
             success: false,
             errors: err.errors || []
         });
