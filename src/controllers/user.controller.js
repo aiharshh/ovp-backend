@@ -4,7 +4,8 @@ import { User } from '../models/user.models.js'
 import { uploadFile, deleteFile } from '../utils/storage.js'
 import { ApiResponse } from '../utils/ApiResponse.js'
 import jwt from "jsonwebtoken";
-import mongoose from 'mongoose'
+import mongoose from 'mongoose';
+import fs from "fs";
 
 const generateAccessAndRefreshTokens = async (userId) => {
     try {
@@ -37,7 +38,7 @@ const registerUser = asyncHandler(async (req, res) => {
     // check for user creation
     // return res
 
-    const { fullName, email, username, password } = req.body
+    const { fullName, email, username, password } = req.body ?? {}
     // console.log("email: ", email);
 
     // console.log(req.body);
@@ -46,65 +47,75 @@ const registerUser = asyncHandler(async (req, res) => {
     // if(fullName === ""){
     //     throw new ApiError(400, "Full Name is Required")
     // }
-
-    if (
-        [fullName, email, username, password].some((field) =>
-            !field || field.trim() === "")
-    ) {
-        throw new ApiError(400, "All Fields are Required")
-    }
-
-    // check if user exists
-    const existedUser = await User.findOne({
-        $or: [{ username }, { email }]
-    })
-    if (existedUser) {
-        throw new ApiError(409, "User with email or username already exists")
-    }
-
-    // check for images or avatar
-
     const avatarLocalPath = req.files?.avatar?.[0]?.path;
-    // const coverImageLocalPath = req.files?.coverImage[0]?.path;
-    let coverImageLocalPath;
-    if (req.files && Array.isArray(req.files.coverImage) && req.files.coverImage.length > 0) {
-        coverImageLocalPath = req.files.coverImage[0].path;
+    const coverImageLocalPath =
+        req.files && Array.isArray(req.files.coverImage) && req.files.coverImage.length > 0
+            ? req.files.coverImage[0].path
+            : undefined;
+
+    try {
+        // 1. Block non-strings (like email[$ne]=x) and empty strings
+        if (
+            [fullName, email, username, password].some((field) => 
+                typeof field !== "string" || field.trim() === ""
+            )
+        ) {
+            throw new ApiError(400, "All Fields are Required");
+        }
+        // 2. Normalize before querying so "Harsh@..." matches "harsh@..."
+        const normalizedEmail = email.trim().toLowerCase();
+        const normalizedUsername = username.trim().toLowerCase();
+        // check if user exists
+        const existedUser = await User.findOne({
+            $or: [{ username: normalizedUsername }, { email: normalizedEmail }]
+        });
+        if (existedUser) {
+            throw new ApiError(409, "User with email or username already exists");
+        }
+    
+        // check for images or avatar
+
+        if (!avatarLocalPath) {
+            throw new ApiError(400, "Avatar file is required")
+        }
+    
+        // check if uploaded on cloudinary
+    
+        const avatar = await uploadFile(avatarLocalPath)
+        const coverImage = coverImageLocalPath ? await uploadFile(coverImageLocalPath) : null;
+    
+        if (!avatar?.url) {
+            throw new ApiError(400, "Avatar Required")
+        }
+    
+        const user = await User.create({
+            fullName: fullName.trim(),
+            avatar: avatar.url,
+            coverImage: coverImage?.url || "",
+            email: normalizedEmail,
+            password,
+            username: normalizedUsername
+        });
+        // create user object and remove password and refresh token field
+        const createdUser = await User.findById(user._id).select(
+            "-password -refreshToken"
+        )
+        // check user creation
+        if (!createdUser) {
+            throw new ApiError(500, "Something went wrong while registering User")
+        }
+        // return response
+        return res.status(201).json(
+            new ApiResponse(200, createdUser, "User Registered Successfully")
+        )
+    } finally {
+        // Always delete temp files even if validation or duplicate check threw an error
+        for (const filePath of [avatarLocalPath, coverImageLocalPath]) {
+            if (filePath && fs.existsSync(filePath)) {
+                fs.unlinkSync(filePath);
+            }
+        }
     }
-
-    if (!avatarLocalPath) {
-        throw new ApiError(400, "Avatar file is required")
-    }
-
-    // check if uploaded on cloudinary
-
-
-    const avatar = await uploadFile(avatarLocalPath)
-    const coverImage = await uploadFile(coverImageLocalPath)
-
-    if (!avatar) {
-        throw new ApiError(400, "Avatar Required")
-    }
-
-    const user = await User.create({
-        fullName,
-        avatar: avatar.url,
-        coverImage: coverImage?.url || "",
-        email,
-        password,
-        username: username.toLowerCase()
-    })
-    // create user object and remove password and refresh token field
-    const createdUser = await User.findById(user._id).select(
-        "-password -refreshToken"
-    )
-    // check user creation
-    if (!createdUser) {
-        throw new ApiError(500, "Something went wrong while registering User")
-    }
-    // return response
-    return res.status(201).json(
-        new ApiResponse(200, createdUser, "User Registered Successfully")
-    )
 })
 
 const loginUser = asyncHandler(async (req, res) => {
@@ -116,12 +127,22 @@ const loginUser = asyncHandler(async (req, res) => {
     // send cookie
 
     const { email, username, password } = req.body ?? {};
-    if (!(username || email)) {
-        throw new ApiError(400, "username or email is required")
+    // if (!(username || email)) {
+    //     throw new ApiError(400, "username or email is required")
+    // }
+    const hasEmail = typeof email === "string" && email.trim() !== "";
+    const hasUsername = typeof username === "string" && username.trim() !== "";
+
+    if (!(hasEmail || hasUsername) || typeof password !== "string" || password === "") {
+        throw new ApiError(400, "username or email and password are required");
     }
 
+    const orClauses = [];
+    if (hasEmail) orClauses.push({ email: email.trim().toLowerCase() });
+    if (hasUsername) orClauses.push({ username: username.trim().toLowerCase() });
+
     const user = await User.findOne({
-        $or: [{ email }, { username }]
+        $or: orClauses
     })
 
     if (!user) {
