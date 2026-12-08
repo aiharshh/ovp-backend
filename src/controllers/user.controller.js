@@ -3,7 +3,6 @@ import { ApiError } from '../utils/ApiError.js'
 import { User } from '../models/user.models.js'
 import { uploadFile, deleteFile } from '../utils/storage.js'
 import { ApiResponse } from '../utils/ApiResponse.js'
-import { verifyJWT } from '../middlewares/auth.middleware.js'
 import jwt from "jsonwebtoken";
 import mongoose from 'mongoose'
 
@@ -292,7 +291,7 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
     }
     const avatar = await uploadFile(avatarLocalPath)
 
-    if (!avatar.url) {
+    if (!avatar?.url) {
         throw new ApiError(400, "Error while uploading avatar")
     }
 
@@ -324,7 +323,7 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
     }
     const coverImage = await uploadFile(coverImageLocalPath)
 
-    if (!coverImage.url) {
+    if (!coverImage?.url) {
         throw new ApiError(400, "Error while uploading on coverImage")
     }
     const oldCoverImage = req.user?.coverImage;
@@ -408,7 +407,7 @@ const getUserChannelProfile = asyncHandler(async (req, res) => {
     ])
 
     if (!channel?.length) {
-        throw new ApiError(400, "Channel does not exists")
+        throw new ApiError(404, "Channel does not exists")
     }
 
     return res

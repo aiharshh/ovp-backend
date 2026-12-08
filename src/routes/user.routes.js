@@ -14,7 +14,6 @@ import {
 } from "../controllers/user.controller.js";
 import { upload } from "../middlewares/multer.middleware.js";
 import { optionalVerifyJWT, verifyJWT } from "../middlewares/auth.middleware.js";
-import json from "jsonwebtoken";
 
 const router = Router()
 
