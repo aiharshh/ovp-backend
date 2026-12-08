@@ -37,7 +37,7 @@ const startViewFlushWorker = (interval = 60000) => { // 60 seconds
             // bulkWrite does it in 1 single roundTrip
             if(bulkOps.length > 0){
                 await Video.bulkWrite(bulkOps);
-                console.log(`[ViewFlushWorker] Flushed views for ${bulkOps.length} videos to your database`)
+                // console.log(`[ViewFlushWorker] Flushed views for ${bulkOps.length} videos to your database`)
             }
         } catch (error) {
             console.error("[ViewFlushWorker] Error: ", error.message);

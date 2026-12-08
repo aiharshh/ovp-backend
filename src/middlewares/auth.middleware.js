@@ -6,8 +6,7 @@ import jwt from "jsonwebtoken"
 // it will verify if there exists a user or not
 export const verifyJWT = asyncHandler( async(req, _, next) => {
     try {
-        const token = req.cookies?.accessToken || 
-        req.header("Authorization")?.replace("Bearer ", "")
+        const token = req.header("Authorization")?.replace("Bearer ", "") || req.cookies?.accessToken;
     
         if(!token){
             throw new ApiError(401, "Unauthorized Request")
@@ -36,7 +35,7 @@ export const verifyJWT = asyncHandler( async(req, _, next) => {
 // and allow then as a guest
 export const optionalVerifyJWT = asyncHandler( async(req, _, next) => {
     try{
-        const token = req.cookies?.accessToken || req.header("Authorization")?.replace("Bearer ", "");
+        const token = req.header("Authorization")?.replace("Bearer ", "") || req.cookies?.accessToken;
         if(!token){
             return next(); // gets user continue with req.user = undefined
         }
@@ -47,7 +46,7 @@ export const optionalVerifyJWT = asyncHandler( async(req, _, next) => {
         }
         return next();
     }
-    catch(error){
+    catch{
         // Invalid or expired token it means
         // but we will still allow watching public video as guest hence simply send forward
         return next();
