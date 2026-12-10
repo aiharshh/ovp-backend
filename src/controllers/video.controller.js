@@ -5,15 +5,28 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { deleteFile, uploadFile } from "../utils/storage.js";
-import { upload } from "../middlewares/multer.middleware.js";
 import { setCache, getCache, invalidateCachePattern, bufferVideoView } from "../utils/redis.js";
 import { generatePresignedUploadUrl } from "../utils/s3.js";
 import { Comment } from "../models/comment.models.js"
 import { Like } from "../models/like.models.js"
 
+const ALLOWED_SORT_FIELDS = new Set(["createdAt", "views", "duration", "title"]);
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Sending ? page = abc gives parseInt("abc") -> NaN(crashes pagination), and ? limit = 99999 lets anyone dump the whole DB.
+// Putting raw query straight into $regex allows ReDoS(catastrophic regex backtracking).
+// Putting raw sortBy straight into $sort: { [sortBy]: ... } allows sorting by arbitrary internal fields.
+
 const getAllVideos = asyncHandler(async (req, res) => {
     const { page = 1, limit = 10, query, sortBy, sortType, userId } = req.query;
     //TODO: get all videos based on query, sort, pagination
+
+    const parsedPage = Math.max(1, parseInt(page, 10) || 1);
+    const parsedLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 10));
+
+    const normalizedQuery = typeof query === "string" ? query.trim().slice(0, 100) : "";
+    const safeSortBy = ALLOWED_SORT_FIELDS.has(sortBy) ? sortBy : "createdAt";
+    const safeSortType = sortType === "asc" ? "asc" : "desc";
+
     // if the junior engineer does 
     // const video = await Video.find(); -> Node.js will attempt to pull all 1,000,000 documents 
     // into server RAM at once. The server CPU spikes to 100%, RAM runs out, and the backend crashes for every user.
@@ -23,7 +36,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
     // Redis will be here so we will check the cache first from req.query,
     // Now we will make a dynamic key from all things like page, limit, etc
 
-    const cacheKey = `videos:feed:${page}:${limit}:${query || ""}:${sortBy || "createdAt"}:${sortType || "desc"}:${userId || "all"}`;
+    const cacheKey = `videos:feed:${parsedPage}:${parsedLimit}:${normalizedQuery || ""}:${safeSortBy || "createdAt"}:${safeSortType || "desc"}:${userId || "all"}`;
     // cacheKey is a string so no need to check if(cacheKey)
     const cachedVideos = await getCache(cacheKey);
     if(cachedVideos){
@@ -48,7 +61,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
 
     if(userId){
         if (!isValidObjectId(userId)) {
-            throw new ApiError(404, "User not found");
+            throw new ApiError(400, "User not found");
         }
         pipeline.push(
             {
@@ -59,19 +72,19 @@ const getAllVideos = asyncHandler(async (req, res) => {
         )
     }
 
-    if(query){
+    if (normalizedQuery){
         pipeline.push({
             $match : {
                 $or: [
                     {
                         title: {
-                            $regex: query,
+                            $regex: escapeRegex(normalizedQuery),
                             $options: "i"
                         }
                     },
                     {
                         description: {
-                            $regex: query,
+                            $regex: escapeRegex(normalizedQuery),
                             $options: "i"
                         }
                     }
@@ -116,7 +129,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
     if (sortBy && sortType) {
         pipeline.push({
             $sort: {
-                [sortBy]: sortType === "asc" ? 1 : -1
+                [safeSortBy]: safeSortType === "asc" ? 1 : -1
             }
         });
     }
@@ -129,9 +142,9 @@ const getAllVideos = asyncHandler(async (req, res) => {
         });
     }
     const options = {
-        page: parseInt(page, 10),
+        page: parsedPage,
         // this converts the "1" from string to number 1 from req.query
-        limit: parseInt(limit, 10)
+        limit: parsedLimit
         // converts string to number
     }
 
