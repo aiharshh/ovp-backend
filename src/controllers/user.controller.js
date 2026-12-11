@@ -200,7 +200,8 @@ const logoutUser = asyncHandler(async (req, res) => {
 
     const options = {
         httpOnly: true,
-        secure: true
+        secure: true,
+        sameSite: "none"
     }
 
     return res
@@ -212,7 +213,7 @@ const logoutUser = asyncHandler(async (req, res) => {
 })
 
 const refreshAccessToken = asyncHandler(async (req, res) => {
-    const incomingRefreshToken = req.cookies.refreshToken || req.body.refreshToken;
+    const incomingRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
 
     if (!incomingRefreshToken) {
         throw new ApiError(401, "Unauthorized request")
@@ -231,12 +232,13 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
         }
 
         if (incomingRefreshToken !== user?.refreshToken) {
-            throw new ApiError(401, "Refresh Token is expired or user");
+            throw new ApiError(401, "Refresh Token is expired or used");
         }
 
         const options = {
             httpOnly: true,
-            secure: true
+            secure: true,
+            sameSite: "none"
         }
 
         const { accessToken, refreshToken: newRefreshToken } = await generateAccessAndRefreshTokens(user._id)
@@ -253,14 +255,21 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
                 )
             )
     } catch (error) {
-        throw new ApiError(400, error?.message || "Invalid Refresh Token")
+        throw new ApiError(error?.statusCode || 401, error?.message || "Invalid Refresh Token")
     }
 })
 
 const changeCurrentPassword = asyncHandler(async (req, res) => {
-    const { oldPassword, newPassword } = req.body
+    const { oldPassword, newPassword } = req.body ?? {};
 
-    const user = await User.findById(req.user?._id)
+    if(typeof oldPassword !== "string" || !oldPassword.trim() || typeof newPassword !== "string" || !newPassword.trim()){
+        throw new ApiError(400, "Old and New Password are required ")
+    }
+
+    const user = await User.findById(req.user?._id);
+    if(!user){
+        throw new ApiError(404, "User not found");
+    }
     const isPasswordCorrect = await user.isPasswordCorrect(oldPassword)
 
     if (!isPasswordCorrect) {
@@ -282,17 +291,17 @@ const getCurrentUser = asyncHandler(async (req, res) => {
 })
 
 const updateAccountDetails = asyncHandler(async (req, res) => {
-    const { fullName, email } = req.body
-    if (!fullName || !email) {
+    const { fullName, email } = req.body || {};
+    if (typeof fullName !== "string" || !fullName.trim() ||
+        typeof email !== "string" || !email.trim()){
         throw new ApiError(400, "Fields are required")
     }
-
     const user = await User.findByIdAndUpdate(
         req.user?._id,
         {
             $set: {
-                fullName,
-                email: email,
+                fullName: fullName.trim(),
+                email: email.trim().toLowerCase(),
 
             }
         },
