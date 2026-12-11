@@ -9,6 +9,7 @@ import { setCache, getCache, invalidateCachePattern, bufferVideoView } from "../
 import { generatePresignedUploadUrl } from "../utils/s3.js";
 import { Comment } from "../models/comment.models.js"
 import { Like } from "../models/like.models.js"
+import fs from "fs";
 
 const ALLOWED_SORT_FIELDS = new Set(["createdAt", "views", "duration", "title"]);
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -158,7 +159,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
             [safeSortBy]: safeSortType === "asc" ? 1 : -1
         }
     });
-    
+
     const options = {
         page: parsedPage,
         // this converts the "1" from string to number 1 from req.query
@@ -198,52 +199,60 @@ const publishAVideo = asyncHandler( async(req, res)=> {
     // 6. Get duration from Cloudinary video response
     // 7. Create video document in MongoDB (with owner = req.user._id)
     // 8. Return response
-    const { title, description } = req.body;
-
-    if(!title?.trim() || !description?.trim()){
-        throw new ApiError(400, "Title and Description are required");
-    }
+    const { title, description } = req.body ?? {};
 
     const videoFileLocalPath = req.files?.videoFile?.[0]?.path;
     const thumbnailFileLocalPath = req.files?.thumbnail?.[0]?.path;
 
-    if(!videoFileLocalPath){
-        throw new ApiError(400, "Video file is required");
+    try{
+        if( typeof title !== "string" || !title.trim() || 
+            typeof description !== "string" || !description.trim()){
+                throw new ApiError(400, "Title and Description are required");
+        }
+
+        if (!videoFileLocalPath) {
+            throw new ApiError(400, "Video file is required");
+        }
+        if (!thumbnailFileLocalPath) {
+            throw new ApiError(400, "Thumbnail is required");
+        }
+
+        const videoFile = await uploadFile(videoFileLocalPath);
+        const thumbnail = await uploadFile(thumbnailFileLocalPath);
+
+        if (!videoFile?.url) {
+            throw new ApiError(400, "Video upload failed");
+        }
+        if (!thumbnail?.url) {
+            throw new ApiError(400, "Thumbnail upload fail");
+        }
+
+        const video = await Video.create({
+            title: title.trim(),
+            description: description.trim(),
+            duration: videoFile.duration || 0,
+            videoFile: videoFile.url,
+            thumbnail: thumbnail.url,
+            owner: req.user._id,
+            isPublished: true
+        });
+
+        await invalidateCachePattern("videos:feed:*"); // from redis
+
+        return res
+            .status(201)
+            .json(
+                new ApiResponse(201, video, "Video published successfully")
+            );
     }
-
-    if(!thumbnailFileLocalPath){
-        throw new ApiError(400, "Thumbnail is required");
+    finally{
+        // to avoid temp file leak on disc
+        for(const filePath of [videoFileLocalPath, thumbnailFileLocalPath]){
+            if(filePath && fs.existsSync(filePath)){
+                fs.unlinkSync(filePath);
+            }
+        }
     }
-
-    const videoFile = await uploadFile(videoFileLocalPath);
-    const thumbnail = await uploadFile(thumbnailFileLocalPath);
-
-    if(!videoFile){
-        throw new ApiError(400, "Video upload failed");
-    }
-    if(!thumbnail){
-        throw new ApiError(400, "Thumbnail upload fail");
-    }
-    
-    console.log(videoFile.duration);
-
-     const video = await Video.create({
-        title,
-        description,
-        duration: videoFile.duration,
-        videoFile: videoFile.url,
-        thumbnail: thumbnail.url,
-        owner: req.user._id,
-        isPublished: true
-    });
-
-    await invalidateCachePattern("videos:feed:*"); // from redis
-
-    return res
-    .status(201)
-    .json(
-        new ApiResponse(201, video, "Video published successfully")
-    );
 
 })
 
