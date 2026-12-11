@@ -16,6 +16,33 @@ const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Putting raw query straight into $regex allows ReDoS(catastrophic regex backtracking).
 // Putting raw sortBy straight into $sort: { [sortBy]: ... } allows sorting by arbitrary internal fields.
 
+const ALLOWED_UPLOAD_FOLDERS = new Set(["twitube", "videos", "thumbnails", "avatars"]);
+
+const isTrustedMediaUrl = (rawUrl, userId) => {
+    if (typeof rawUrl !== "string") return false;
+    try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol !== "https:") return false; // fake or insecure links
+
+        const allowedHosts = []; // only to our s3 buckets or cloudfront
+        if (process.env.AWS_CLOUDFRONT_DOMAIN) {
+            allowedHosts.push(process.env.AWS_CLOUDFRONT_DOMAIN.toLowerCase());
+        } // rejects links pointing to random websites like "crazy.com"
+        if (process.env.AWS_BUCKET_NAME && process.env.AWS_REGION) {
+            allowedHosts.push(
+                `${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com`.toLowerCase()
+            );
+        }
+        // is it inside user's hallway? Yes. If No then bob could edit alice's video
+        if (allowedHosts.length > 0 && !allowedHosts.includes(parsed.hostname.toLowerCase())) {
+            return false;
+        }
+        return !userId || parsed.pathname.includes(`/${userId}/`);
+    } catch {
+        return false;
+    }
+};
+
 const getAllVideos = asyncHandler(async (req, res) => {
     const { page = 1, limit = 10, query, sortBy, sortType, userId } = req.query;
     //TODO: get all videos based on query, sort, pagination
@@ -126,21 +153,12 @@ const getAllVideos = asyncHandler(async (req, res) => {
         }
     })
 
-    if (sortBy && sortType) {
-        pipeline.push({
-            $sort: {
-                [safeSortBy]: safeSortType === "asc" ? 1 : -1
-            }
-        });
-    }
-    else{
-        // Default: Newest Videos first (-1 means descending / newest)
-        pipeline.push({
-            $sort: {
-                createdAt: -1
-            }
-        });
-    }
+    pipeline.push({
+        $sort: {
+            [safeSortBy]: safeSortType === "asc" ? 1 : -1
+        }
+    });
+    
     const options = {
         page: parsedPage,
         // this converts the "1" from string to number 1 from req.query
@@ -342,7 +360,7 @@ const updateVideo = asyncHandler( async(req, res)=> {
         throw new ApiError(403, "You are not authorized to update video");
     }
     //TODO: update video details like title, description, thumbnail
-    const { title, description } = req.body;
+    const { title, description } = req.body ?? {};
     // 1. Extract videoId and title and desc from req.params and req.body
     // 2. Validate videoId and title and description are present
     // 3. upload to cloudinary our new thumbnail 
@@ -350,44 +368,43 @@ const updateVideo = asyncHandler( async(req, res)=> {
     // 5. run the update Video.findByIdAndUpdate(videoId, {..})
     // 6. return response status
 
-    if(!title){
-        throw new ApiError(400, "No title found");
+    if (typeof title !== "string" || !title.trim()) {
+        throw new ApiError(400, "Title is required");
     }
-    if(!description){
-        throw new ApiError(400, "o Description found");
+    if (typeof description !== "string" || !description.trim()) {
+        throw new ApiError(400, "Description is required");
     }
+
+    const updateFields = {
+        title: title.trim(),
+        description: description.trim()
+    };
 
     const thumbnailFileLocalPath = req.file?.path;
-
-    if (!thumbnailFileLocalPath) {
-        throw new ApiError(400, "Thumbnail is required");
-    }
-
-    const thumbnail = await uploadFile(thumbnailFileLocalPath);
-    if (!thumbnail) {
-        throw new ApiError(400, "Thumbnail upload fail");
+    if (thumbnailFileLocalPath) {
+        const thumbnail = await uploadFile(thumbnailFileLocalPath);
+        if (!thumbnail?.url) {
+            throw new ApiError(400, "Thumbnail upload fail");
+        }
+        updateFields.thumbnail = thumbnail.url;
     }
 
     const updatedVideoDoc = await Video.findByIdAndUpdate( videoId, {
-        $set: {
-            title,
-            description,
-            thumbnail: thumbnail.url
-        }
+        $set: updateFields
     },
     { new: true }
     );
 
-    if(video.thumbnail){
+    if (thumbnailFileLocalPath && video.thumbnail) {
         await deleteFile(video.thumbnail, "image");
     }
 
     await invalidateCachePattern("videos:feed:*"); // from REDIS
 
     return res
-        .status(201)
+        .status(200)
         .json(
-            new ApiResponse(201, updatedVideoDoc, "Video details updated successfully")
+            new ApiResponse(200, updatedVideoDoc, "Video details updated successfully")
         );
 })
 
@@ -479,7 +496,7 @@ const toggleVideoVisibility = asyncHandler( async(req, res) => {
 })
 
 const getPresignedUploadUrl = asyncHandler( async(req, res) => {
-    const { fileName, fileType, folder } = req.body;
+    const { fileName, fileType, folder } = req.body ?? {};
     if(!fileName || !fileType){
         throw new ApiError(400, "FileName or FileType is invalid");
     }
@@ -501,7 +518,11 @@ const getPresignedUploadUrl = asyncHandler( async(req, res) => {
             "Unsupported file format. Allowed: MP4, MOV, WebM, MKV, JPEG, PNG, WebP."
         );
     }
-    const data = await generatePresignedUploadUrl(fileName, fileType, folder || "twitube");
+
+    const safeFolder = ALLOWED_UPLOAD_FOLDERS.has(folder) ? folder : "twitube";
+    const scopedFolder = `${safeFolder}/${req.user._id}`;
+    const data = await generatePresignedUploadUrl(fileName, fileType, scopedFolder);
+
     if(!data){
         throw new ApiError(500, "Internal Server Error");
     }
@@ -513,9 +534,15 @@ const getPresignedUploadUrl = asyncHandler( async(req, res) => {
 })
 
 const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
-    const { title, description, videoUrl, thumbnailUrl, duration} = req.body;
+    const { title, description, videoUrl, thumbnailUrl, duration} = req.body ?? {};
     if(!title || !description || !videoUrl || !thumbnailUrl){
         throw new ApiError(400, "Title, Desc, videoUrl or thumbnailUrl Missing")
+    }
+    if (
+        !isTrustedMediaUrl(videoUrl, req.user?._id?.toString()) ||
+        !isTrustedMediaUrl(thumbnailUrl, req.user?._id?.toString())
+    ) {
+        throw new ApiError(400, "Invalid or untrusted media URL");
     }
     const video = await Video.create({
         title,
@@ -535,7 +562,7 @@ const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
         new ApiResponse(
             201,
             video,
-            "Video Published successfullt via direct upload"
+            "Video Published successfully via direct upload"
         )
     )
 })
