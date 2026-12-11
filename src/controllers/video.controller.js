@@ -318,6 +318,11 @@ const getVideoById = asyncHandler( async(req, res)=> {
                     }
                 }
             }
+        },
+        {
+            $project: {
+                likes: 0 // keep every other field just exclude likes
+            }
         }
     ]);
 
@@ -327,7 +332,7 @@ const getVideoById = asyncHandler( async(req, res)=> {
     // a blunder patched when I found guest can see a private video
     const fetchedVideo = video[0];
     if(!fetchedVideo.isPublished && fetchedVideo.owner?._id?.toString() !== req.user?._id?.toString()){
-        throw new ApiError(403, "Thie video is private!");
+        throw new ApiError(403, "This video is private!");
     }
 
     const buffered = await bufferVideoView(videoId);
@@ -357,64 +362,71 @@ const getVideoById = asyncHandler( async(req, res)=> {
 })
 
 const updateVideo = asyncHandler( async(req, res)=> {
-    const { videoId } = req.params
-    if(!isValidObjectId(videoId)){
-        throw new ApiError(400, "Invalid video Id");
-    }
-    const video = await Video.findById(videoId);
-    if(!video){
-        throw new ApiError(404, "Video not found");
-    }
-    if (video.owner.toString() !== req.user?._id.toString()) {
-        throw new ApiError(403, "You are not authorized to update video");
-    }
-    //TODO: update video details like title, description, thumbnail
-    const { title, description } = req.body ?? {};
-    // 1. Extract videoId and title and desc from req.params and req.body
-    // 2. Validate videoId and title and description are present
-    // 3. upload to cloudinary our new thumbnail 
-    // 4. Clean old thumbnail
-    // 5. run the update Video.findByIdAndUpdate(videoId, {..})
-    // 6. return response status
-
-    if (typeof title !== "string" || !title.trim()) {
-        throw new ApiError(400, "Title is required");
-    }
-    if (typeof description !== "string" || !description.trim()) {
-        throw new ApiError(400, "Description is required");
-    }
-
-    const updateFields = {
-        title: title.trim(),
-        description: description.trim()
-    };
-
+    const { videoId } = req.params;
     const thumbnailFileLocalPath = req.file?.path;
-    if (thumbnailFileLocalPath) {
-        const thumbnail = await uploadFile(thumbnailFileLocalPath);
-        if (!thumbnail?.url) {
-            throw new ApiError(400, "Thumbnail upload fail");
+    try {
+        if(!isValidObjectId(videoId)){
+            throw new ApiError(400, "Invalid video Id");
         }
-        updateFields.thumbnail = thumbnail.url;
-    }
-
-    const updatedVideoDoc = await Video.findByIdAndUpdate( videoId, {
-        $set: updateFields
-    },
-    { new: true }
-    );
-
-    if (thumbnailFileLocalPath && video.thumbnail) {
-        await deleteFile(video.thumbnail, "image");
-    }
-
-    await invalidateCachePattern("videos:feed:*"); // from REDIS
-
-    return res
-        .status(200)
-        .json(
-            new ApiResponse(200, updatedVideoDoc, "Video details updated successfully")
+        const video = await Video.findById(videoId);
+        if(!video){
+            throw new ApiError(404, "Video not found");
+        }
+        if (video.owner.toString() !== req.user?._id.toString()) {
+            throw new ApiError(403, "You are not authorized to update video");
+        }
+        //TODO: update video details like title, description, thumbnail
+        const { title, description } = req.body ?? {};
+        // 1. Extract videoId and title and desc from req.params and req.body
+        // 2. Validate videoId and title and description are present
+        // 3. upload to cloudinary our new thumbnail 
+        // 4. Clean old thumbnail
+        // 5. run the update Video.findByIdAndUpdate(videoId, {..})
+        // 6. return response status
+    
+        if (typeof title !== "string" || !title.trim()) {
+            throw new ApiError(400, "Title is required");
+        }
+        if (typeof description !== "string" || !description.trim()) {
+            throw new ApiError(400, "Description is required");
+        }
+    
+        const updateFields = {
+            title: title.trim(),
+            description: description.trim()
+        };
+        
+        if (thumbnailFileLocalPath) {
+            const thumbnail = await uploadFile(thumbnailFileLocalPath);
+            if (!thumbnail?.url) {
+                throw new ApiError(400, "Thumbnail upload fail");
+            }
+            updateFields.thumbnail = thumbnail.url;
+        }
+    
+        const updatedVideoDoc = await Video.findByIdAndUpdate( videoId, {
+            $set: updateFields
+        },
+        { new: true }
         );
+    
+        if (thumbnailFileLocalPath && video.thumbnail) {
+            await deleteFile(video.thumbnail, "image");
+        }
+    
+        await invalidateCachePattern("videos:feed:*"); // from REDIS
+    
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(200, updatedVideoDoc, "Video details updated successfully")
+            );
+    } 
+    finally {
+        if (thumbnailFileLocalPath && fs.existsSync(thumbnailFileLocalPath)) {
+            fs.unlinkSync(thumbnailFileLocalPath);
+        }
+    }
 })
 
 const deleteAVideo = asyncHandler( async(req, res)=> {
@@ -436,15 +448,8 @@ const deleteAVideo = asyncHandler( async(req, res)=> {
     }
 
     if(video.owner.toString() !== req.user?._id.toString()){
-        throw new ApiError(403, "You do not have permissino to delete the video");
+        throw new ApiError(403, "You do not have permission to delete the video");
     }
-
-    const isS3 = process.env.STORAGE_PROVIDER === "s3";
-    const videoTarget = isS3 ? video.videoFile : video.videoFile.split("/").pop().split(".")[0];
-    const thumbnailTarget = isS3 ? video.thumbnail : video.thumbnail.split("/").pop().split(".")[0];
-
-    // await deleteFile(videoTarget, "video");
-    // await deleteFile(thumbnailTarget, "image");
 
     await deleteFile(video.videoFile, "video");
     await deleteFile(video.thumbnail, "image");
@@ -544,6 +549,10 @@ const getPresignedUploadUrl = asyncHandler( async(req, res) => {
 
 const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
     const { title, description, videoUrl, thumbnailUrl, duration} = req.body ?? {};
+    if( typeof title !== "string" || !title.trim() ||
+        typeof description !== "string" || !description.trim()){
+            throw new ApiError(400, "Title or Description can't be blank")
+    }
     if(!title || !description || !videoUrl || !thumbnailUrl){
         throw new ApiError(400, "Title, Desc, videoUrl or thumbnailUrl Missing")
     }
@@ -553,12 +562,15 @@ const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
     ) {
         throw new ApiError(400, "Invalid or untrusted media URL");
     }
+    const parsedDuration = Number(duration);
+    const safeDuration = Number.isFinite(parsedDuration) && parsedDuration >= 0 ? parsedDuration : 0;
+
     const video = await Video.create({
-        title,
-        description,
+        title: title.trim(),
+        description: description.trim(),
         videoFile: videoUrl,
         thumbnail: thumbnailUrl,
-        duration: duration || 0,
+        duration: safeDuration || 0,
         owner: req.user?._id,
         isPublished: true
     })
