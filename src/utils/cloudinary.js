@@ -16,10 +16,14 @@ const uploadOnCloudinary = async (localFilePath) => {
         })
         // file has been uploadeded successfully
         // console.log("File is uploaded on cloudinary successfully", response)
-        fs.unlinkSync(localFilePath)
+        if (localFilePath && fs.existsSync(localFilePath)) {
+            fs.unlinkSync(localFilePath);
+        }
         return response
-    } catch (error) {
-        fs.unlinkSync(localFilePath)
+    } catch {
+        if (localFilePath && fs.existsSync(localFilePath)) {
+            fs.unlinkSync(localFilePath);
+        }
         // remove the locally saved temporary file as the upload operation got failed
         return null
     }
@@ -33,7 +37,7 @@ const deleteFromCloudinary = async (publicId, resourceType = "image") => {
         });
         return result;
     }
-    catch(error){
+    catch{
         console.log("Error deleting from Cloudinary");
         return null;
     }

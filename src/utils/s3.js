@@ -44,7 +44,7 @@ const uploadOnS3 = async (localFilePath, folder = "media") => {
         // Construct the S3 url (or CloudFront CDN URL)
         const fileUrl = process.env.AWS_CLOUDFRONT_DOMAIN ? 
             `https://${process.env.AWS_CLOUDFRONT_DOMAIN}/${fileKey}` :
-            `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${fileKey}`;
+            `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION || "ap-south-1"}.amazonaws.com/${fileKey}`;
 
         return {
             url: fileUrl,
@@ -104,7 +104,7 @@ const generatePresignedUploadUrl = async (fileName, fileType, folder = "twitube"
 
         const publicUrl = process.env.AWS_CLOUDFRONT_DOMAIN ?
             `https://${process.env.AWS_CLOUDFRONT_DOMAIN}/${fileKey}` :
-            `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${fileKey}`;
+            `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION || "ap-south-1"}.amazonaws.com/${fileKey}`;
 
         return { uploadUrl, fileKey, publicUrl }
     } catch (error) {
