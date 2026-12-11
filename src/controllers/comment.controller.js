@@ -10,15 +10,19 @@ const addComment = asyncHandler(async (req, res) => {
     if (!isValidObjectId(videoId)) {
         throw new ApiError(400, "Invalid video ID");
     }
+    const video = await Video.findById(videoId);
+    if (!video) {
+        throw new ApiError(404, "Video not found");
+    }
 
-    const { content } = req.body;
-    if (!content?.trim()) {
+    const { content } = req.body ?? {};
+    if (typeof content !== "string" || !content.trim()) {
         throw new ApiError(400, "Comment content cannot be empty!");
     }
 
     // Creates the comment on THIS video:
     const comment = await Comment.create({
-        content,
+        content: content.trim(),
         video: videoId,
         owner: req.user._id
     });
@@ -33,8 +37,8 @@ const addTweetComment = asyncHandler(async (req, res) => {
     if (!isValidObjectId(tweetId)) {
         throw new ApiError(400, "Invalid tweet ID");
     }
-    const { content } = req.body;
-    if (!content?.trim()) {
+    const { content } = req.body ?? {};
+    if (typeof content !== "string" || !content.trim()) {
         throw new ApiError(400, "Comment content cannot be empty!");
     }
     
@@ -59,10 +63,10 @@ const updateComment = asyncHandler( async(req, res) => {
     // 3. Check if comment already exists in mongoDB (take id)
     // 4. Edit that comment if commment id exists
 
-    const { content } = req.body;
+    const { content } = req.body ?? {};
 
-    if(!content?.trim()){
-        throw new ApiError(400, "Comment cannot be empty")
+    if (typeof content !== "string" || !content.trim()) {
+        throw new ApiError(400, "Comment content cannot be empty!");
     }
 
     const comment = await Comment.findById(commentId);
@@ -179,6 +183,9 @@ const getVideoComments = asyncHandler( async(req, res) => {
                 }
             }
         },
+        {
+            $project: { likes: 0 }
+        },
         // 5. Newest comments first
         {
             $sort: {
@@ -188,9 +195,9 @@ const getVideoComments = asyncHandler( async(req, res) => {
     ]);
 
     const options = {
-        page: parseInt(page, 10),
-        limit: parseInt(limit, 10)
-    }
+        page: Math.max(1, parseInt(page, 10) || 1),
+        limit: Math.min(50, Math.max(1, parseInt(limit, 10) || 10))
+    };
 
     const comments = await Comment.aggregatePaginate(commentsAggregate, options);
 
