@@ -119,6 +119,14 @@ const getPlaylistById = asyncHandler( async(req, res) => {
     const playlist = await Playlist.findById(playlistId) // returns _id, name, owner, videos array
         .populate({
             path: "videos",
+            match: req.user?._id 
+                ? { $or: [
+                    { isPublished: true },
+                    { owner: req.user._id}
+                ]}
+                : {
+                    isPublished: true
+                },
             select: "title description duration views thumbnail isPublished",
             populate: {
                 path: "owner",

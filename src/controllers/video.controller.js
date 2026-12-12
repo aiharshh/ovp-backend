@@ -459,6 +459,7 @@ const deleteAVideo = asyncHandler( async(req, res)=> {
     await Promise.all([
         Comment.deleteMany({ video: videoId }),
         Like.deleteMany({ video: videoId }),
+        // fix: remove deleted video references from playlists and user watch history during video deletion
         Playlist.updateMany({ videos: videoId }, { $pull: { videos: videoId } }),
         User.updateMany({ watchHistory: videoId }, { $pull: { watchHistory: videoId } })
     ]);

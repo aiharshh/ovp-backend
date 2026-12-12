@@ -462,6 +462,14 @@ const getWatchHistory = asyncHandler(async (req, res) => {
                 as: "watchHistory",
                 pipeline: [
                     {
+                        $match: { // Show a video only if isPublished: true OR owner === current user.
+                            $or: [
+                                { isPublished: true },
+                                { owner: new mongoose.Types.ObjectId(req.user._id) }
+                            ]
+                        }
+                    },
+                    {
                         $lookup: {
                             from: "users",
                             localField: "owner",

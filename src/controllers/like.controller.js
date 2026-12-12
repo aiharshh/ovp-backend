@@ -97,6 +97,14 @@ const getLikedVideos = asyncHandler( async(req, res) => {
                 foreignField: "_id",
                 as: "likedVideo",
                 pipeline: [
+                    { // Show a video only if isPublished: true OR owner === current user.
+                        $match: {
+                            $or: [
+                                { isPublished: true },
+                                { owner: new mongoose.Types.ObjectId(req.user._id) }
+                            ]
+                        }
+                    },
                     {
                         $lookup: {
                             from: "users",
