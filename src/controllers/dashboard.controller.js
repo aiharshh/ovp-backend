@@ -1,14 +1,13 @@
-import mongoose, { isValidObjectId } from "mongoose";
+import mongoose from "mongoose";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { Video } from "../models/video.models.js";
 import { Subscription } from "../models/subscription.models.js";
-import { Like } from "../models/like.models.js";
 
 const getChannelStats = asyncHandler( async(req, res) => {
     if(!req.user?._id){
-        throw new ApiError(400, "User not found")
+        throw new ApiError(401, "Unauthorized Request")
     }
 
     const totalSubscribers = await Subscription.countDocuments({

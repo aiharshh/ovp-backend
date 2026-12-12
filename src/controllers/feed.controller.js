@@ -1,6 +1,5 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
-import { ApiError } from "../utils/ApiError.js";
 import { Subscription } from "../models/subscription.models.js";
 import { Video } from "../models/video.models.js";
 import { Tweet } from "../models/tweet.models.js"
@@ -50,8 +49,9 @@ const buildUnifiedFeed = async ({ ownerFilter = {}, page = 1, limit = 10}) => {
 };
 
 const getFollowingFeed = asyncHandler( async(req, res) => {
-    const page = parseInt(req.query.page, 10) || 1;
-    const limit = parseInt(req.query.limit, 10) || 10;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    // to prevent negative limit * page
 
     const subscriptions = await Subscription.find({ subscriber: req.user._id}).select("channel");
     const channelIds = subscriptions.map((sub) => sub.channel);
@@ -94,8 +94,8 @@ const getFollowingFeed = asyncHandler( async(req, res) => {
 })
 
 const getExploreFeed = asyncHandler( async(req, res) => {
-    const page = parseInt(req.query.page, 10) || 1;
-    const limit = parseInt(req.query.limit, 10) || 10;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
 
     const feedData = await buildUnifiedFeed({
         ownerFilter: {},
