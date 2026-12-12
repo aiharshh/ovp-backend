@@ -6,19 +6,29 @@ import { ApiResponse } from '../utils/ApiResponse.js'
 import jwt from "jsonwebtoken";
 import mongoose from 'mongoose';
 import fs from "fs";
+import crypto from "crypto";
+
+const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // every regex has a built in .test function which simply returns true/false
 
-const generateAccessAndRefreshTokens = async (userId) => {
+const generateAccessAndRefreshTokens = async (userId, previousToken = null) => {
     try {
-        const user = await User.findById(userId)
-        const accessToken = user.generateAccessToken()
-        const refreshToken = user.generateRefreshToken()
+        const user = await User.findById(userId);
+        const accessToken = user.generateAccessToken();
+        const refreshToken = user.generateRefreshToken();
 
-        user.refreshToken = refreshToken;
+        const existingTokens = Array.isArray(user.refreshTokens) ? user.refreshTokens : [];
+        const filteredTokens = previousToken ? 
+            existingTokens.filter((t) => t !== hashToken(previousToken)) : existingTokens;
+
+        user.refreshTokens = [...filteredTokens.slice(-4),
+            hashToken(refreshToken)];
+
         await user.save({ validateBeforeSave: false })
 
-        return { accessToken, refreshToken }
+        return { accessToken, refreshToken };
 
     } catch (error) {
         throw new ApiError(500, "Something went wrong while generating refresh and access token");
@@ -107,7 +117,7 @@ const registerUser = asyncHandler(async (req, res) => {
         });
         // create user object and remove password and refresh token field
         const createdUser = await User.findById(user._id).select(
-            "-password -refreshToken"
+            "-password -refreshTokens"
         )
         // check user creation
         if (!createdUser) {
@@ -165,7 +175,7 @@ const loginUser = asyncHandler(async (req, res) => {
 
     const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(user._id)
 
-    const loggedInUser = await User.findById(user._id).select(" -password -refreshToken ")
+    const loggedInUser = await User.findById(user._id).select(" -password -refreshTokens ")
 
     const options = {
         httpOnly: true,
@@ -191,21 +201,12 @@ const logoutUser = asyncHandler(async (req, res) => {
     // clear cookies
     // remove refreshToken
     // we will use middleware
-    await User.findByIdAndUpdate(
-        req.user._id,
-        {
-            // $set: {
-            //     refreshToken: undefined
-            // }
-            // Or
-            $unset: {
-                refreshToken: 1
-            }
-        },
-        {
-            new: true
-        }
-    )
+    const incomingRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
+    if (incomingRefreshToken) {
+        await User.findByIdAndUpdate(req.user._id, {
+            $pull: { refreshTokens: hashToken(incomingRefreshToken) }
+        });
+    }
 
     const options = {
         httpOnly: true,
@@ -235,12 +236,12 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
             process.env.REFRESH_TOKEN_SECRET
         )
 
-        const user = await User.findById(decodedToken?._id)
-        if (!user) {
-            throw new ApiError(401, "Invalid Refresh Token")
+        const user = await User.findById(decodedToken?._id);
+        if(!user){
+            throw new ApiError(401, "Invalid Refresh Token");
         }
-
-        if (incomingRefreshToken !== user?.refreshToken) {
+        const hashedIncoming = hashToken(incomingRefreshToken);
+        if (!Array.isArray(user.refreshTokens) || !user.refreshTokens.includes(hashedIncoming)) {
             throw new ApiError(401, "Refresh Token is expired or used");
         }
 
@@ -250,7 +251,8 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
             sameSite: "none"
         }
 
-        const { accessToken, refreshToken: newRefreshToken } = await generateAccessAndRefreshTokens(user._id)
+        const { accessToken, refreshToken: newRefreshToken } =
+            await generateAccessAndRefreshTokens(user._id, incomingRefreshToken);
 
         return res
             .status(200)
@@ -321,7 +323,7 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
             }
         },
         { new: true }
-    ).select(" -password -refreshToken ")
+    ).select(" -password -refreshTokens ")
 
     return res
         .status(200)
@@ -350,7 +352,7 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
             }
         },
         { new: true }
-    ).select(" -password -refreshToken ")
+    ).select(" -password -refreshTokens ")
 
     if (oldAvatarUrl) {
         await deleteFile(oldAvatarUrl);
@@ -381,7 +383,7 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
             }
         },
         { new: true }
-    ).select(" -password -refreshToken  ")
+    ).select(" -password -refreshTokens ")
 
     if (oldCoverImage) {
         await deleteFile(oldCoverImage);

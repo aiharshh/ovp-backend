@@ -42,9 +42,11 @@ const userSchema = new mongoose.Schema({
         type: String,
         required: [true, "Password is Required"]
     },
-    refreshToken: {
-        type: String
-    }
+    refreshTokens: [
+        {
+            type: String
+        }
+    ] // array because if a user logins from mobile then logins from laptop so it doesn't logout him
 
 }, { timestamps: true })
 
