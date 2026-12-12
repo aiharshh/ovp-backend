@@ -8,13 +8,14 @@ import { Video } from "../models/video.models.js"
 const createPlayList = asyncHandler( async(req, res) => {
     
     if (!req.user?._id){
-        throw new ApiError(400, "User not found");
+        throw new ApiError(401, "Unauthorized Request");
     }
     
-    const { name, description } = req.body;
+    const { name, description } = req.body ?? {};
 
-    if(!name?.trim() || !description?.trim()){
-        throw new ApiError(400, "Fields cannot be empty!")
+    if(typeof name !== "string" || typeof description !== "string" 
+        || !name.trim() || !description.trim()){
+        throw new ApiError(400, "Name and Description required")
     }
 
     const playlist = await Playlist.create({
@@ -125,6 +126,10 @@ const getPlaylistById = asyncHandler( async(req, res) => {
             }
         })
         .populate( "owner", "fullName username avatar");
+        
+    if (!playlist) {
+        throw new ApiError(404, "Playlist not found");
+    }
 
     return res
     .status(200)
@@ -145,10 +150,14 @@ const addVideoToPlaylist = asyncHandler( async(req, res) => {
 
     const playlist = await Playlist.findById(playlistId);
     if(!playlist){
-        throw new ApiError(400, "Playlist not found");
+        throw new ApiError(404, "Playlist not found");
     }
     if(playlist.owner.toString() !== req.user?._id.toString()){
         throw new ApiError(403, "You are not authorised")
+    }
+    const video = await Video.findById(videoId);
+    if(!video){
+        throw new ApiError(404, "Video not found");
     }
     // add to set to maintain atomicity which is done by $addToSet
     const updatedPlaylist = await Playlist.findByIdAndUpdate(
@@ -221,7 +230,7 @@ const deletePlaylist = asyncHandler( async( req, res) => {
     }
 
     if(playlist.owner.toString() !== req.user?._id.toString()){
-        throw new ApiError(403, "Video Id not found")
+        throw new ApiError(403, "You are not authorized to delete this playlist")
     }
 
     await Playlist.findByIdAndDelete(playlistId);
@@ -242,14 +251,14 @@ const updatePlaylist = asyncHandler( async(req, res) => {
     if(!isValidObjectId(playlistId)){
         throw new ApiError(400, "Playlist id not found");
     }
-    const { name, description } = req.body;
-    if(!name?.trim() || !description?.trim()){
+    const { name, description } = req.body ?? {};
+    if( typeof name !== "string" || typeof description !== "string" || !name?.trim() || !description?.trim()){
         throw new ApiError(400, "Field cannot be empty")
     }
     const playlist = await Playlist.findById(playlistId);
 
     if(!playlist){
-        throw new ApiError(400, "Playlist not found")
+        throw new ApiError(404, "Playlist not found")
     }
     if(playlist.owner.toString() !== req.user?._id.toString()){
         throw new ApiError(403, "You aren't authorized to update playlist")

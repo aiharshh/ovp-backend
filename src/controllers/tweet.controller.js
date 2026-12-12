@@ -14,11 +14,11 @@ const createTweet = asyncHandler(async(req, res)=>{
     // 5. Once tweet is created we will then save it
 
     if(!req.user?._id){
-        throw new ApiError(403, "Please login to tweet")
+        throw new ApiError(401, "Please login to tweet")
     }
 
-    const { content } = req.body;
-    if(!content?.trim()){
+    const { content } = req.body ?? {};
+    if(!content?.trim() || typeof content !== "string"){
         throw new ApiError(400, "Tweet Content cannot be empty");
     }
 
