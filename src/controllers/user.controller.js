@@ -404,12 +404,18 @@ const getUserChannelProfile = asyncHandler(async (req, res) => {
                 username: username?.toLowerCase()
             }
         },
+// If a creator has 1,000,000 subscribers, $lookup ... as: "subscribers" tries to stuff all 
+// 1,000,000 Subscription documents into one temporary MongoDB document just so $size: "$subscribers"
+// can count them—which hits MongoDB's 16 MB document limit and crashes! How $lookup with pipeline:
+// [{ $count: "count" }] fixes it: Instead of returning 1,000,000 documents, MongoDB counts them 
+// inside the sub - pipeline and returns just[{ count: 1000000 }](~20 bytes!).
         {
             $lookup: {
                 from: "subscriptions",
                 localField: "_id",
                 foreignField: "channel",
-                as: "subscribers"
+                as: "subscribers",
+                pipeline: [{ $count: "count" }]
             }
         },
         {
@@ -417,24 +423,33 @@ const getUserChannelProfile = asyncHandler(async (req, res) => {
                 from: "subscriptions",
                 localField: "_id",
                 foreignField: "subscriber",
-                as: "subscribedTo"
+                as: "subscribedTo",
+                pipeline: [{ $count: "count" }]
             }
         },
-        {
-            $addFields: {
-                subscribersCount: {
-                    $size: "$subscribers"
-                },
-                channelsSubscribedToCount: {
-                    $size: "$subscribedTo"
-                },
-                isSubscribed: {
-                    $cond: {
-                        if: { $in: [req.user?._id, "$subscribers.subscriber"] },
-                        then: true,
-                        else: false
+        ...(req.user?._id
+            ? [
+                {
+                    $lookup: {
+                        from: "subscriptions",
+                        localField: "_id",
+                        foreignField: "channel",
+                        as: "isSubscribedDoc",
+                        pipeline: [
+                            { $match: { subscriber: new mongoose.Types.ObjectId(req.user._id) } },
+                            { $limit: 1 } // tells to stop when it finds one matching subscription
+                        ]
                     }
                 }
+            ]
+            : []),
+        {
+            $addFields: {
+                subscribersCount: { $ifNull: [{ $first: "$subscribers.count" }, 0] },
+                channelsSubscribedToCount: { $ifNull: [{ $first: "$subscribedTo.count" }, 0] },
+                isSubscribed: req.user?._id
+                    ? { $gt: [{ $size: "$isSubscribedDoc" }, 0] } //$gt = greater than
+                    : false
             }
         },
         {
