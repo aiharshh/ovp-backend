@@ -26,47 +26,17 @@ const toggleLikeOnTarget = async (res, userId, targetFilter, label) => {
         );
 };
 
-// const toggleVideoLike = asyncHandler( async(req, res) => {
-
-//     const { videoId } = req.params;
-//     if(!isValidObjectId(videoId)){
-//         throw new ApiError(400, "Video not found");
-//     }
-//     const existing = await Like.findOne({
-//         likedBy: req.user._id,
-//         video: videoId
-//     })
-//     // if Like exists unlike it
-//     if(existing){
-//         await Like.findByIdAndDelete(existing._id);
-//     }
-//     // if Like doesn't exists then add like
-//     else{
-//         await Like.create({
-//             likedBy: req.user?._id,
-//             video: videoId
-//         })
-//     }
-
-//     return res
-//     .status(200)
-//     .json(
-//         new ApiResponse(
-//             200,
-//             {},
-//             existing ? "Unliked the video" : "Liked the video"
-//         )
-//     )
-
-// })
-
 const toggleVideoLike = asyncHandler(async (req, res) => {
     const { videoId } = req.params;
     if (!isValidObjectId(videoId)) {
         throw new ApiError(400, "Invalid Video Id");
     }
-    if(!(await Video.findById(videoId))){
+    const video = await Video.findById(videoId);
+    if (!video) {
         throw new ApiError(404, "Video not found");
+    }
+    if (!video.isPublished && video.owner?.toString() !== req.user?._id?.toString()) {
+        throw new ApiError(403, "Cannot like a private video");
     }
     return toggleLikeOnTarget(
         res,

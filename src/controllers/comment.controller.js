@@ -14,7 +14,9 @@ const addComment = asyncHandler(async (req, res) => {
     if (!video) {
         throw new ApiError(404, "Video not found");
     }
-
+    if (!video.isPublished && video.owner?.toString() !== req.user?._id?.toString()) {
+        throw new ApiError(403, "Cannot comment on a private video");
+    }
     const { content } = req.body ?? {};
     if (typeof content !== "string" || !content.trim()) {
         throw new ApiError(400, "Comment content cannot be empty!");
