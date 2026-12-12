@@ -10,16 +10,34 @@ import { startViewFlushWorker } from "./utils/viewFlushWorker.js";
 
 const port = process.env.PORT || 8000;
 
+// imagine our backend as restaurant so our app(Express) is the chef which knows all the routes
+// const server = app.listen is front door and opens port 8000 for customer to walk in
+// if an app already using 800 so it 
+
 connectDB()
 .then(() => {
-    app.on("error", (error) => {
-        console.log("Error", error);
-        throw error
-    })
-    app.listen(port, () => {
+    const server = app.listen(port, () => {
         console.log(`Server is running at ${port}`);
         startViewFlushWorker();
-    })
+    });
+    // if 8000 port already in use
+    server.on("error", (error) => {
+        console.log("Server Error:", error);
+        throw error;
+    });
+    // If a background Promise fails and nobody caught it, log the error, wait for current users to 
+    // finish (server.close), and quit with process.exit(1) (1 = "I crashed, restart me!").
+    process.on("unhandledRejection", (err) => {
+        console.error("Unhandled Rejection:", err);
+        server.close(() => process.exit(1));
+    });
+    // When Render deploys new code or restarts, it sends SIGTERM ("Hey, time to shut down!").
+    //  server.close stops new users from entering, lets current requests finish,
+    //  and quits with process.exit(0) (0 = "All good, clean exit!").
+    
+    process.on("SIGTERM", () => {
+        server.close(() => process.exit(0));
+    });
 })
 .catch((err)=> {
     console.log("MONGODB connection failed!!!", err);

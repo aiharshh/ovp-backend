@@ -505,7 +505,11 @@ const toggleVideoVisibility = asyncHandler( async(req, res) => {
     return res
     .status(200)
     .json(
-        new ApiResponse(200, {}, "Video Visibility Toggled")
+        new ApiResponse(
+            200,
+            { isPublished: video.isPublished },
+            "Video Visibility Toggled"
+        )
     )
 })
 

@@ -3,6 +3,7 @@ import cors from "cors"
 import cookieParser from "cookie-parser"
 import rateLimit from "express-rate-limit";
 import helmet from "helmet";
+import { ApiError } from "./utils/ApiError.js";
 
 const app = express()
 
@@ -10,10 +11,16 @@ const app = express()
 // The package helmet sets 15 + secure HTTP headers(hiding X - Powered - By
 // 1. Security Headers & CORS
 app.use(helmet());
+// * fails in browsers when credentials: true (cookies) is on. Splitting by , lets .env hold multiple allowed origins cleanly.
+const allowedOrigins = (process.env.CORS_ORIGIN || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
 app.use(cors({
-    origin: process.env.CORS_ORIGIN,
+    origin: allowedOrigins.length ? allowedOrigins : process.env.CORS_ORIGIN,
     credentials: true
-}))
+}));
 
 // 2. Request parsers
 app.use(express.json({limit: "16kb"}))
@@ -30,7 +37,7 @@ app.use("/api/v1/healthcheck", healthcheckRouter)
 // 3. General rate limiter for all API roues
 const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes 
-    max: 100, // Limit each IP to 100 requests per window - only 100 attempts
+    max: 300, // Limit each IP to 300 requests per window - only 300 attempts
     message: {
         statusCode: 429,
         success: false,
@@ -42,6 +49,7 @@ const apiLimiter = rateLimit({
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 5,
+    skipSuccessfulRequests: true,
     message: {
         statusCode: 429,
         success: false,
@@ -75,6 +83,16 @@ app.use("/api/v1/playlists", playlistRouter)
 app.use("/api/v1/dashboard", dashboardRouter)
 app.use("/api/v1/feed", feedRouter)
 
+// 5.5 
+app.use("/api", (req, res) => {
+    res.status(404).json({
+        statusCode: 404,
+        success: false,
+        message: `Route not found: ${req.originalUrl}`
+    });
+});
+
+
 // 6. Global Error Handling Middleware - always at end
 app.use((err, req, res, next) => {
     let statusCode = err.statusCode || 500;
@@ -85,6 +103,10 @@ app.use((err, req, res, next) => {
         statusCode = 409;
         const field = Object.keys(err.keyPattern || {})[0] || "field";
         message = `Duplicate value for ${field}`;
+    }
+    // this helps us see where it actually failed.
+    if (!(err instanceof ApiError) && err.code !== 11000 && process.env.NODE_ENV === "production") {
+        message = "Internal Server Error";
     }
 
     return res

@@ -39,7 +39,7 @@ const toggleSubscription = asyncHandler( async(req, res)=>{
     .status(200)
     .json(
         new ApiResponse(200,
-        {},
+        { subscribed: !existing},
         existing ? "Unsubscribed successfully" : "Subscribed successfully"
     )
     )
