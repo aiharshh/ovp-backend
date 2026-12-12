@@ -3,9 +3,13 @@ import { Like } from "../models/like.models.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import { Video } from "../models/video.models.js";
+import { Comment } from "../models/comment.models.js";
+import { Tweet } from "../models/tweet.models.js";
 
 const toggleLikeOnTarget = async (res, userId, targetFilter, label) => {
     const existing = await Like.findOne({ likedBy: userId, ...targetFilter });
+    // ...targetFilter is spread operator, which unpacks the comment: commendId or tweet: tweetId
     if (existing) {
         await Like.findByIdAndDelete(existing._id);
     } 
@@ -17,7 +21,7 @@ const toggleLikeOnTarget = async (res, userId, targetFilter, label) => {
         .json(
             new ApiResponse(
                 200, 
-                {},
+                { liked : !existing },
                 existing ? `Unliked ${label} successfully` : `Liked ${label} successfully`)
         );
 };
@@ -61,6 +65,9 @@ const toggleVideoLike = asyncHandler(async (req, res) => {
     if (!isValidObjectId(videoId)) {
         throw new ApiError(400, "Invalid Video Id");
     }
+    if(!(await Video.findById(videoId))){
+        throw new ApiError(404, "Video not found");
+    }
     return toggleLikeOnTarget(
         res,
         req.user._id,
@@ -75,29 +82,15 @@ const toggleCommentLike = asyncHandler( async(req, res)=> {
     if(!isValidObjectId(commentId)){
         throw new ApiError(400, "Invalid Comment Id")
     }
-
-    const existing = await Like.findOne({
-        likedBy: req.user?._id,
-        comment: commentId
-    })
-    if(existing){
-        await Like.findByIdAndDelete(existing?._id);
+    if (!(await Comment.findById(commentId))) {
+        throw new ApiError(404, "Comment not found");
     }
-    else{
-        await Like.create({
-            likedBy: req.user?._id,
-            comment: commentId
-        })
-    }
-
-    return res
-    .status(200)
-    .json(
-        new ApiResponse(200,
-            {},
-            existing ? "Unliked Comment Successfully" : "Liked Comment Successfully"
-        )
-    )
+    return toggleLikeOnTarget(
+        res,
+        req.user._id,
+        { comment: commentId },
+        "comment"
+    );
 })
 
 const toggleTweetLike = asyncHandler(async (req, res) => {
@@ -106,29 +99,15 @@ const toggleTweetLike = asyncHandler(async (req, res) => {
     if (!isValidObjectId(tweetId)) {
         throw new ApiError(400, "Invalid Tweet Id")
     }
-
-    const existing = await Like.findOne({
-        likedBy: req.user?._id,
-        tweet: tweetId
-    })
-    if (existing) {
-        await Like.findByIdAndDelete(existing?._id);
+    if (!(await Tweet.findById(tweetId))) {
+        throw new ApiError(404, "Tweet not found");
     }
-    else {
-        await Like.create({
-            likedBy: req.user?._id,
-            tweet: tweetId
-        })
-    }
-
-    return res
-        .status(200)
-        .json(
-            new ApiResponse(200,
-                {},
-                existing ? "Unliked Tweet Successfully" : "Liked Tweet Successfully"
-            )
-        )
+    return toggleLikeOnTarget(
+        res,
+        req.user._id,
+        { tweet: tweetId },
+        "tweet"
+    );
 })
 
 const getLikedVideos = asyncHandler( async(req, res) => {
