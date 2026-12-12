@@ -21,8 +21,8 @@ const startViewFlushWorker = (interval = 60000) => { // 60 seconds
                 // AI gave me gel and del separately, but when I went through docs
                 // I found out geldel which does both together and saved 1 ms
                 // by not calling gel and del separately and it costs as 1ms
-                const countStr = await redisClient.getdel(`video:views:${videoId}`);
                 await redisClient.srem("video:views:pending", videoId);
+                const countStr = await redisClient.getdel(`video:views:${videoId}`);
                 const viewsToAdd = parseInt(countStr, 10);
                 if (viewsToAdd > 0) {
                     console.log(`[ViewFlushWorker] Video ${videoId}: +${viewsToAdd} views queued`);
@@ -36,7 +36,22 @@ const startViewFlushWorker = (interval = 60000) => { // 60 seconds
             }
             // bulkWrite does it in 1 single roundTrip
             if(bulkOps.length > 0){
-                await Video.bulkWrite(bulkOps);
+                try {
+                    await Video.bulkWrite(bulkOps);
+                } catch ( dbError ) {
+                    console.error("[ViewFlushWorker] DB flush failed, restoring to Redis: ", dbError.message);
+                    await Promise.all(
+                        bulkOps.map((op) => {
+                            const id = op.updateOne.filter._id;
+                            const count = op.updateOne.update.$inc.views;
+                            return Promise.all([
+                                redisClient.incrby(`video:views:${id}`, count),
+
+                                redisClient.sadd("video:views:pending", String(id))
+                            ]);
+                        })
+                    );
+                }
                 // console.log(`[ViewFlushWorker] Flushed views for ${bulkOps.length} videos to your database`)
             }
         } catch (error) {
