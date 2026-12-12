@@ -366,9 +366,21 @@ const getVideoById = asyncHandler( async(req, res)=> {
     }
 
     if(req.user?._id){
+        const videoObjectId = new mongoose.Types.ObjectId(videoId);
+        // remove if already present so rewatching moves it to the top
         await User.findByIdAndUpdate(req.user._id, {
-            $addToSet: {
-                watchHistory: videoId
+            $pull: {
+                watchHistory: videoObjectId
+            }
+        });
+        // Insert at index 0(newest first) and cap history at 100 videos
+        await User.findByIdAndUpdate(req.user._id, {
+            $push: {
+                watchHistory: {
+                    $each: [videoObjectId],
+                    $position: 0,
+                    $slice: 100
+                }
             }
         });
     }
