@@ -127,6 +127,12 @@ const getAllVideos = asyncHandler(async (req, res) => {
             isPublished: true
         }
     });
+    // sort it after matching it - looking at our indexes in model files
+    pipeline.push({
+        $sort: {
+            [safeSortBy]: safeSortType === "asc" ? 1 : -1
+        }
+    });
     pipeline.push({
         $lookup: {
             from: "users",
@@ -154,12 +160,6 @@ const getAllVideos = asyncHandler(async (req, res) => {
             }
         }
     })
-
-    pipeline.push({
-        $sort: {
-            [safeSortBy]: safeSortType === "asc" ? 1 : -1
-        }
-    });
 
     const options = {
         page: parsedPage,
