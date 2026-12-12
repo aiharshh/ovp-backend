@@ -6,6 +6,8 @@ import { ApiResponse } from '../utils/ApiResponse.js'
 import jwt from "jsonwebtoken";
 import mongoose from 'mongoose';
 import fs from "fs";
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// every regex has a built in .test function which simply returns true/false
 
 const generateAccessAndRefreshTokens = async (userId) => {
     try {
@@ -65,6 +67,13 @@ const registerUser = asyncHandler(async (req, res) => {
         // 2. Normalize before querying so "Harsh@..." matches "harsh@..."
         const normalizedEmail = email.trim().toLowerCase();
         const normalizedUsername = username.trim().toLowerCase();
+
+        if(!EMAIL_REGEX.test(normalizedEmail)){
+            throw new ApiError(400, "Invalid email format");
+        }
+        if(password.length < 6) {
+            throw new ApiError(400, "Password must be at least 6 characters long");
+        }
         // check if user exists
         const existedUser = await User.findOne({
             $or: [{ username: normalizedUsername }, { email: normalizedEmail }]
@@ -265,6 +274,9 @@ const changeCurrentPassword = asyncHandler(async (req, res) => {
     if(typeof oldPassword !== "string" || !oldPassword.trim() || typeof newPassword !== "string" || !newPassword.trim()){
         throw new ApiError(400, "Old and New Password are required ")
     }
+    if (newPassword.length < 6) {
+        throw new ApiError(400, "New password must be at least 6 characters long");
+    }
 
     const user = await User.findById(req.user?._id);
     if(!user){
@@ -295,6 +307,9 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
     if (typeof fullName !== "string" || !fullName.trim() ||
         typeof email !== "string" || !email.trim()){
         throw new ApiError(400, "Fields are required")
+    }
+    if (!EMAIL_REGEX.test(email.trim().toLowerCase())) {
+        throw new ApiError(400, "Invalid email format");
     }
     const user = await User.findByIdAndUpdate(
         req.user?._id,
