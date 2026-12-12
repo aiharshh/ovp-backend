@@ -91,11 +91,16 @@ const invalidateCachePattern = async(pattern) => {
     }
 }
 
-const bufferVideoView = async(videoId) => {
+const bufferVideoView = async(videoId, viewerKey) => {
     if(!redisClient ||  !isRedisReady) return false;
     try {
         // incr atomic counter
-
+        if (viewerKey) {
+            const dedupKey = `video:viewed:${videoId}:${viewerKey}`;
+            // NX = only set if not exists; EX 300 = expire after 5 mins
+            const isNewView = await redisClient.set(dedupKey, "1", "EX", 300, "NX");
+            if (!isNewView) return "deduped";
+        }
         // so if there is a user who watched A video 400 times and video B 50 times
         // this will increase redis counts of viewCount A = 400 and viewCount B = 50
         // So now when 60 seconds are completed the redis will find the video A and B

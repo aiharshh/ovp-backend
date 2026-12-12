@@ -354,15 +354,16 @@ const getVideoById = asyncHandler( async(req, res)=> {
     if(!fetchedVideo.isPublished && fetchedVideo.owner?._id?.toString() !== req.user?._id?.toString()){
         throw new ApiError(403, "This video is private!");
     }
-
-    const buffered = await bufferVideoView(videoId);
-    
-    if (!buffered) {
-        await Video.findByIdAndUpdate(videoId, {
-            $inc: {
-                views: 1
-            }
-        });
+    // if owner views his own video then it won't add views and if others watch then views+1
+    const isOwner = fetchedVideo.owner?._id?.toString() === req.user?._id?.toString();
+    if(!isOwner){
+        const viewerKey = req.user?._id?.toString() || req.ip;
+        const viewResult = await bufferVideoView(videoId, viewerKey);
+        if(viewResult === false){
+            await Video.findByIdAndUpdate(videoId, {
+                $inc: { views: 1 }
+            });
+        }
     }
 
     if(req.user?._id){
