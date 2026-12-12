@@ -6,11 +6,12 @@ import {
     getVideoComments
 } from "../controllers/comment.controller.js"
 import { verifyJWT } from "../middlewares/auth.middleware.js";
+import { optionalVerifyJWT } from "../middlewares/auth.middleware.js";
 
 const router = Router();
 
 router.route("/:videoId")
-    .get(getVideoComments) // Public - anyone can read
+    .get(optionalVerifyJWT, getVideoComments) // Public - anyone can read
 
 router.use(verifyJWT); // Must be logged in to comment!
 

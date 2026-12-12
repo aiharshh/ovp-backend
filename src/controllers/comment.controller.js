@@ -4,6 +4,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Video } from "../models/video.models.js";
+import { Like } from "../models/like.models.js";
 
 const addComment = asyncHandler(async (req, res) => {
     const { videoId } = req.params;
@@ -109,11 +110,18 @@ const deleteComment = asyncHandler(async(req, res) => {
         throw new ApiError(404, "Comment not found");
     }
 
-    if(comment.owner.toString() !== req.user?._id.toString()){
-        throw new ApiError(403, "Unauthorised to delete this comment")
+    const isCommentOwner = comment.owner.toString() === req.user?._id.toString();
+    const video = comment.video ? await Video.findById(comment.video) : null;
+    const isVideoOwner = video?.owner?.toString() === req.user?._id.toString();
+
+    if (!isCommentOwner && !isVideoOwner) {
+        throw new ApiError(403, "Unauthorised to delete this comment");
     }
 
-    await Comment.findByIdAndDelete(commentId);
+    await Promise.all([
+        Comment.findByIdAndDelete(commentId),
+        Like.deleteMany({ comment: commentId })
+    ]);
     
     return res
     .status(200)
@@ -182,7 +190,10 @@ const getVideoComments = asyncHandler( async(req, res) => {
                 },
                 likesCount: {
                     $size: "$likes"
-                }
+                },
+                isLiked: req.user?._id
+                    ? { $in: [req.user._id, "$likes.likedBy"] }
+                    : false
             }
         },
         {
