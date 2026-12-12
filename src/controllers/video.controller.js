@@ -9,6 +9,7 @@ import { setCache, getCache, invalidateCachePattern, bufferVideoView } from "../
 import { generatePresignedUploadUrl } from "../utils/s3.js";
 import { Comment } from "../models/comment.models.js"
 import { Like } from "../models/like.models.js"
+import { Playlist } from "../models/playlist.models.js";
 import fs from "fs";
 
 const ALLOWED_SORT_FIELDS = new Set(["createdAt", "views", "duration", "title"]);
@@ -457,7 +458,9 @@ const deleteAVideo = asyncHandler( async(req, res)=> {
     await Video.findByIdAndDelete(videoId);
     await Promise.all([
         Comment.deleteMany({ video: videoId }),
-        Like.deleteMany({ video: videoId })
+        Like.deleteMany({ video: videoId }),
+        Playlist.updateMany({ videos: videoId }, { $pull: { videos: videoId } }),
+        User.updateMany({ watchHistory: videoId }, { $pull: { watchHistory: videoId } })
     ]);
 
     await invalidateCachePattern("videos:feed:*"); // from redis
