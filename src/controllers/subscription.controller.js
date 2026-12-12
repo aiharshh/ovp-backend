@@ -3,12 +3,20 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Subscription } from "../models/subscription.models.js";
-
+import { User } from "../models/user.models.js";
 
 const toggleSubscription = asyncHandler( async(req, res)=>{
     const { channelId } = req.params;
     if (!isValidObjectId(channelId)){
         throw new ApiError(400, "Channel doesn't exists");
+    }
+
+    if(channelId === req.user?._id.toString()){
+        throw new ApiError(400, "You cannot subscribe to your own channel");
+    }
+    const channel = await User.findById(channelId);
+    if(!channel){
+        throw new ApiError(404, "Channel not found");
     }
 
     const existing = await Subscription.findOne({
@@ -32,7 +40,7 @@ const toggleSubscription = asyncHandler( async(req, res)=>{
     .json(
         new ApiResponse(200,
         {},
-        existing ? "Unsubscriber successfully" : "Subscribed successfully"
+        existing ? "Unsubscribed successfully" : "Subscribed successfully"
     )
     )
 

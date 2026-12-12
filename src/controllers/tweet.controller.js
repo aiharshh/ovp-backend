@@ -161,7 +161,7 @@ const deleteTweet = asyncHandler(async(req, res)=>{
 
     const tweet = await Tweet.findById(tweetId);
     if(!tweet){
-        throw new ApiError(400, "Tweet not found!")
+        throw new ApiError(404, "Tweet not found!")
     }
 
     if(tweet.owner.toString() !== req.user?._id.toString()){
