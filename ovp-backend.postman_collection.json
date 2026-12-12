@@ -393,7 +393,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Direct S3 Upload Video\",\n  \"description\": \"Uploaded straight from browser to AWS S3!\",\n  \"videoUrl\": \"https://twitube-media-harsh.s3.ap-south-1.amazonaws.com/twitube/demo.mp4\",\n  \"thumbnailUrl\": \"https://twitube-media-harsh.s3.ap-south-1.amazonaws.com/twitube/thumb.jpg\",\n  \"duration\": 120\n}"
+              "raw": "{\n  \"title\": \"Direct S3 Upload Video\",\n  \"description\": \"Uploaded straight from browser to AWS S3!\",\n  \"videoUrl\": \"https://twitube-media-harsh.s3.ap-south-1.amazonaws.com/twitube/{{userId}}/demo.mp4\",\n  \"thumbnailUrl\": \"https://twitube-media-harsh.s3.ap-south-1.amazonaws.com/twitube/{{userId}}/thumb.jpg\",\n  \"duration\": 120\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/videos/confirm-upload",
@@ -418,7 +418,8 @@
               "path": ["comments", ":videoId"],
               "query": [
                 { "key": "page", "value": "1" },
-                { "key": "limit", "value": "10" }
+                { "key": "limit", "value": "10" },
+                { "key": "cursor", "value": "", "disabled": true }
               ],
               "variable": [
                 { "key": "videoId", "value": "REPLACE_WITH_VIDEO_ID" }
@@ -871,7 +872,8 @@
               "path": ["feed"],
               "query": [
                 { "key": "page", "value": "1" },
-                { "key": "limit", "value": "10" }
+                { "key": "limit", "value": "10" },
+                { "key": "cursor", "value": "", "disabled": true }
               ]
             }
           }
@@ -887,7 +889,8 @@
               "path": ["feed", "explore"],
               "query": [
                 { "key": "page", "value": "1" },
-                { "key": "limit", "value": "10" }
+                { "key": "limit", "value": "10" },
+                { "key": "cursor", "value": "", "disabled": true }
               ]
             }
           }

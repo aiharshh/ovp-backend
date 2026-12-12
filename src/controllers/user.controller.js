@@ -202,7 +202,8 @@ const logoutUser = asyncHandler(async (req, res) => {
     // remove refreshToken
     // we will use middleware
     const incomingRefreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
-    if (incomingRefreshToken) {
+
+    if (typeof incomingRefreshToken === "string" && incomingRefreshToken) {
         await User.findByIdAndUpdate(req.user._id, {
             $pull: { refreshTokens: hashToken(incomingRefreshToken) }
         });

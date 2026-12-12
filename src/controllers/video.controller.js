@@ -551,7 +551,7 @@ const toggleVideoVisibility = asyncHandler( async(req, res) => {
 
 const getPresignedUploadUrl = asyncHandler( async(req, res) => {
     const { fileName, fileType, folder } = req.body ?? {};
-    if(!fileName || !fileType){
+    if (typeof fileName !== "string" || !fileName.trim() || typeof fileType !== "string" || !fileType){
         throw new ApiError(400, "FileName or FileType is invalid");
     }
     const ALLOWED_MIME_TYPES = [

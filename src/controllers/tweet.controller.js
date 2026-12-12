@@ -18,7 +18,7 @@ const createTweet = asyncHandler(async(req, res)=>{
     }
 
     const { content } = req.body ?? {};
-    if(!content?.trim() || typeof content !== "string"){
+    if (typeof content !== "string" || !content?.trim()){
         throw new ApiError(400, "Tweet Content cannot be empty");
     }
 
@@ -118,7 +118,7 @@ const getUserTweets = asyncHandler(async(req, res)=> {
 const updateTweet = asyncHandler(async(req, res) => {
     const { tweetId } = req.params;
     if(!isValidObjectId(tweetId)){
-        throw new ApiError(404, "Tweet not found")
+        throw new ApiError(400, "Tweet not found")
     }
 
     const { content } = req.body ?? {};

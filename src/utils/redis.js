@@ -39,7 +39,7 @@ if(process.env.REDIS_URL && process.env.REDIS_URL.trim()){
         const data = await redisClient.get(key)
         return data ? JSON.parse(data) : null;
     }
-    catch(error) {
+    catch {
         return null;
     }
 }
@@ -53,7 +53,7 @@ const setCache = async(key, value, ttlSeconds = 60) => {
         // EX = Expire and ttl - time to live = 60 seconds and redis deletes it
         return true;
     }
-    catch(error){
+    catch{
         return false;
     }
 }
@@ -86,7 +86,7 @@ const invalidateCachePattern = async(pattern) => {
                 await redisClient.unlink(...keys);
             }
         }
-    } catch (error) {
+    } catch {
         return;
     }
 }

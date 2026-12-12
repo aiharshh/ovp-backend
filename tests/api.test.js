@@ -78,6 +78,23 @@ describe("TwiTube API Smoke & Security Tests", () => {
         expect(res.statusCode).toBe(400);
         expect(res.body.success).toBe(false);
     });
+
+    it("POST /api/v1/users/login rejects NoSQL operator injection with 400", async () => {
+        const res = await request(app)
+            .post("/api/v1/users/login")
+            .send({ email: { $ne: "" }, password: "123" });
+
+        expect(res.statusCode).toBe(400);
+        expect(res.body.success).toBe(false);
+    });
+
+    it("GET /api/v1/nonexistent returns 404 JSON envelope", async () => {
+        const res = await request(app).get("/api/v1/nonexistent");
+
+        expect(res.statusCode).toBe(404);
+        expect(res.body.statusCode).toBe(404);
+        expect(res.body.success).toBe(false);
+    });
 });
 
 describe("Core Utility Unit Tests", () => {

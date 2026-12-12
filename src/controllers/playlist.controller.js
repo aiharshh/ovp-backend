@@ -70,7 +70,19 @@ const getUserPlaylists = asyncHandler( async(req, res) => {
                 from: "videos",
                 localField: "videos",
                 foreignField: "_id",
-                as: "videos"
+                as: "videos",
+                pipeline: [
+                    {
+                        $match: req.user?._id
+                            ? {
+                                $or: [
+                                    { isPublished: true },
+                                    { owner: new mongoose.Types.ObjectId(req.user._id) }
+                                ]
+                            }
+                            : { isPublished: true }
+                    }
+                ]
             }
         },
         {
