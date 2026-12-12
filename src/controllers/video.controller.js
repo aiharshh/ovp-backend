@@ -290,12 +290,31 @@ const getVideoById = asyncHandler( async(req, res)=> {
                 localField: "owner",
                 foreignField: "_id",
                 as: "owner",
+                // pipeline so user doesn't need to make second API call from frontend
                 pipeline: [
+                    {
+                        $lookup: {
+                            from: "subscriptions",
+                            localField: "_id",
+                            foreignField: "channel",
+                            as: "subscribers"
+                        }
+                    },
+                    {
+                        $addFields: {
+                            subscribersCount: { $size: "$subscribers" },
+                            isSubscribed: req.user?._id
+                                ? { $in: [req.user._id, "$subscribers.subscriber"] }
+                                : false
+                        }
+                    },
                     {
                         $project: {
                             fullName: 1,
                             username: 1,
-                            avatar: 1
+                            avatar: 1,
+                            subscribersCount: 1,
+                            isSubscribed: 1
                         }
                     }
                 ]
