@@ -10,6 +10,9 @@ RUN npm ci --omit=dev
 COPY . .
 # 6. Ensure Multer's temp folder exists inside the container
 RUN mkdir -p public/temp
+
+RUN chown -R node:node /app
+USER node
 # 7. Document the port our Express app listens on
 EXPOSE 8000
 # 8. Start the production server when the container boots

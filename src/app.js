@@ -42,7 +42,11 @@ const apiLimiter = rateLimit({
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 5,
-    message: "Too many failed login attempts, please try again in 15 minutes"
+    message: {
+        statusCode: 429,
+        success: false,
+        message: "Too many failed login attempts, please try again in 15 minutes"
+    }
 });
 
 app.use("/api/v1", apiLimiter);

@@ -13,4 +13,4 @@ const tweetSchema = new Schema({
 
 tweetSchema.index({ owner: 1, createdAt: -1 });
 
-export const Tweet = new mongoose.model("Tweet", tweetSchema)
+export const Tweet = mongoose.model("Tweet", tweetSchema)
