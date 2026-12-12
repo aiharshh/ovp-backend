@@ -95,6 +95,9 @@ const getUserTweets = asyncHandler(async(req, res)=> {
             }
         },
         {
+            $project: { likes: 0 }
+        },
+        {
             $sort: {
                 createdAt: -1
             }
@@ -115,11 +118,11 @@ const getUserTweets = asyncHandler(async(req, res)=> {
 const updateTweet = asyncHandler(async(req, res) => {
     const { tweetId } = req.params;
     if(!isValidObjectId(tweetId)){
-        throw new ApiError(400, "Tweet not found")
+        throw new ApiError(404, "Tweet not found")
     }
 
-    const { content } = req.body;
-    if(!content?.trim()){
+    const { content } = req.body ?? {};
+    if(!content?.trim() || typeof content !== "string"){
         throw new ApiError(400, "Tweet cannot be empty")
     }
 
@@ -133,7 +136,7 @@ const updateTweet = asyncHandler(async(req, res) => {
         throw new ApiError(403, "You are not authorized to update this tweet");
     }
 
-    tweet.content = content;
+    tweet.content = content.trim();
 
     await tweet.save({
         validateBeforeSave: false
