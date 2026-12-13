@@ -1,148 +1,132 @@
 [![TwiTube Backend CI](https://github.com/aiharshh/ovp-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/aiharshh/ovp-backend/actions/workflows/ci.yml)
-# 🎬 TwiTube: Online Video Platform (OVP) & Microblogging Engine
-[https://twiTube.com/healthcheck/](https://twitube-backend-0o2g.onrender.com/api/v1/healthcheck)
+# 🎬 TwiTube: Distributed Video Streaming, Semantic Search & Social Platform
 
-A production-grade, highly scalable backend engine for **TwiTube** — a hybrid platform merging high-throughput **Online Video Streaming (OVP)** with real-time **Social Microblogging (Twitter-style feeds)**. Built from first principles using **Node.js, Express.js, MongoDB, Redis, AWS S3, and Cloudinary**, engineered with dual-token JWT authentication, multi-stage aggregation pipelines, write-behind view buffering, database indexing, rate limiting, and Docker containerization.
+- **🌐 Live Web App (Vercel):** [https://ovp-backend.vercel.app](https://ovp-backend.vercel.app)
+- **⚡ Live Backend API (Render):** [https://twitube-backend-0o2g.onrender.com/api/v1/healthcheck](https://twitube-backend-0o2g.onrender.com/api/v1/healthcheck)
+- **📐 Data Model Architecture:** [Eraser.io Database Diagram](https://app.eraser.io/workspace/Upkenpd5YgWwxvIfculx?origin=share)
 
-> 📐 **Data Model Architecture:** [Eraser.io Database Diagram](https://app.eraser.io/workspace/Upkenpd5YgWwxvIfculx?origin=share)
+A production-grade, full-stack **Online Video Platform (OVP)** and **Social Microblogging** system built around a high-throughput **Node.js, Express v5, MongoDB Atlas, Redis, and AWS S3** backend—featuring **AI Semantic Vector Search**, **0-byte RAM Direct-to-S3 Presigned Uploads**, **Write-Behind View Buffering**, **Cursor-Paginated Feeds**, **Multi-Device Hashed Auth**, **Docker**, and **GitHub Actions CI**.
 
+> **Honest Engineering Note:** The entire backend architecture, database modeling, Redis/S3 scaling layers, semantic search pipeline, security hardening, and CI/CD were engineered by **Harsh Hublikar**. The **`frontend_redesigned/`** web client (React, Vite, Tailwind CSS, Vercel Web Analytics) was built with **Claude** to deliver and verify the live full-stack experience end-to-end.
 
 ---
 
 ## 🚀 Tech Stack & Tools
 
-- **Runtime & Framework:** Node.js (ES6+ Modules), Express.js (v5)
-- **Database & Caching:** MongoDB Atlas, Mongoose (v9), `mongoose-aggregate-paginate-v2`, Redis (`ioredis` / Upstash)
-- **Cloud Storage & CDN:** AWS S3 (`@aws-sdk/client-s3`), Cloudinary SDK, Multer (Local disk buffer)
-- **Authentication & Security:** JWT (Access & Refresh Tokens), bcrypt (10 rounds), Helmet (HTTP Header Hardening), `express-rate-limit` (Proxy-aware DDoS & Brute-force Guard)
-- **DevOps & Tooling:** Docker (`Dockerfile` + `.dockerignore`), Render CI/CD, Postman Collection, Prettier, Nodemon
+- **Backend Runtime & Framework:** Node.js (ES6+ Modules), Express.js (v5)
+- **Database & Vector Search:** MongoDB Atlas (`$vectorSearch` + Aggregation Pipelines), Mongoose (v9), `mongoose-aggregate-paginate-v2`
+- **AI Semantic Search:** Gemini API (`text-embedding-004`, 768-dim embeddings) with automatic regex keyword fallback
+- **Distributed Caching & Queuing:** Upstash Redis (`ioredis`) — Cache-Aside, `SET NX EX` view deduplication, & Write-Behind buffer
+- **Cloud Media Storage:** AWS S3 (`@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`), Cloudinary SDK, Multer
+- **Auth & Security:** Dual JWT Rotation (SHA-256 hashed multi-device `refreshTokens`), `bcrypt` (10 rounds), `helmet`, `express-rate-limit`
+- **Testing, DevOps & Client:** Vitest + Supertest (`13` tests), ESLint, GitHub Actions CI, non-root Docker (`node:22-alpine`), Vercel (`frontend_redesigned/` + Vercel Web Analytics)
 
 ---
 
-## 🏗️ Architectural & Engineering Highlights
+## 🏗️ System Design & Engineering Highlights
 
-- **Redis Cache-Aside & Non-Blocking Invalidation:** Caches paginated video feeds in RAM with a 60s TTL for sub-millisecond reads (`getCache`/`setCache`), and uses non-blocking `UNLINK` pattern invalidation (`videos:feed:*`) across all video mutations to prevent stale data.
-- **Write-Behind View Buffering (`bulkWrite`):** Absorbs viral traffic spikes by buffering video views atomically in Redis (`INCR` + `SADD` in `Promise.all`), then flushing accumulated counts to MongoDB in a single `Video.bulkWrite()` batch every 60s using atomic `GETDEL` + `SREM` — with automatic fallback to MongoDB if Redis is offline.
-- **Pluggable Cloud Storage Adapter:** Implements the Adapter Pattern (`storage.js`) to toggle seamlessly between **AWS S3** (64 KB chunked `fs.createReadStream` pipelines) and **Cloudinary** via `STORAGE_PROVIDER` in `.env`, with automated local disk cleanup (`fs.unlinkSync`).
-- **JWT Dual-Token Rotation:** Short-lived access tokens (`15m–1d`) for stateless authorization coupled with securely stored, rotating refresh tokens (`10d`) in HTTP-only cookies.
-- **Advanced Aggregation Pipelines:** Optimized relational joins using `$lookup`, `$facet`, `$unwind`, `$match`, and `$addFields` for creator studio analytics, subscriber counts, watch history, and paginated comment feeds.
-- **Text & Compound Indexing:** Full-text inverted indexes on video titles and descriptions (`O(log N)` search), paired with compound unique indexes (`{ subscriber: 1, channel: 1 }`) to eliminate duplicate subscription race conditions.
-- **Enterprise Error Handling:** Standardized `ApiError` and `ApiResponse` envelopes with custom Express global error-handling middleware preventing stack-trace leaks in production.
+- **Zero-Buffer Direct-to-S3 Uploads & Pluggable Storage Adapter:**
+  Generates `300s`-expiring **AWS S3 Presigned PUT URLs** (`POST /videos/presigned-url`) with a strict **7-MIME allowlist** (`MP4, MOV, WebM, MKV, JPEG, PNG, WebP`), whitelisted folders, and per-user `<userId>` key scoping—achieving **0-byte server RAM overhead** for media uploads. `confirmDirectVideoUpload` enforces origin + `<userId>` ownership via `isTrustedMediaUrl`. Server-side fallback (`storage.js`) toggles between S3 (`64 KB` chunked `fs.createReadStream`) and Cloudinary with `finally` temp-file cleanup.
+- **AI Semantic Vector Search + Graceful Fallback (`GET /videos/semantic-search`):**
+  Generates 768-dimension **Gemini `text-embedding-004`** vectors on video publish/update (`select: false` in Mongoose so normal payloads stay lean) and queries **MongoDB Atlas `$vectorSearch`** (`video_vector_index`, cosine similarity, `isPublished: true` filter). Results are cached in Redis (`60s` TTL), and if Gemini or `$vectorSearch` is unavailable, it automatically falls back to ReDoS-safe `$regex` search.
+- **Resilient Redis Caching & Write-Behind View Buffering:**
+  - **Read Path:** Cache-Aside (`60s` TTL) with non-blocking `scanStream` (`count: 100`) + async `UNLINK` invalidation on mutations.
+  - **Write Path:** Uses **5-minute per-viewer deduplication** (`SET NX EX 300`) and skips owner self-views. Buffers views via parallel `INCR` + `SADD` (`Promise.all`), flushed every `60s` by `viewFlushWorker.js` (`SREM` before atomic `GETDEL` + `Video.bulkWrite()`), restoring counts back to Redis if a DB flush fails—with automatic MongoDB fallback if Redis is offline.
+- **Scale-Safe Aggregations & Cursor Feeds:**
+  - Uses `$lookup` `$count` sub-pipelines in `getUserChannelProfile` (avoiding MongoDB's 16 MB BSON limit on popular channels).
+  - Moves `$sort` before `$lookup` in `getAllVideos` for index-backed sorting.
+  - Supports **cursor pagination (`?cursor=<ISO>`)** in `feed.controller.js` (`O(limit)` reads across `Video` + `Tweet` in parallel with `.lean()`).
+  - Maintains recency-ordered `watchHistory` (`$pull` + `$push` with `$position: 0, $slice: 100`) preserved on read via `$indexOfArray`.
+  - Runs parallel cascade cleanups on video/comment deletion (`Comment`, `Like`, `Playlist.$pull`, `User.watchHistory.$pull`).
+- **Production Operations & Containerization:**
+  Graceful `SIGTERM` & `unhandledRejection` shutdown (`server.close()`), `server.on("error")` handling, JSON `/api` 404 fallback, non-root `USER node` in `Dockerfile`, and GitHub Actions CI (`node --check`, `eslint`, `vitest run tests/api.test.js`).
 
 ---
 
 ## 📂 Project Structure
 
 ```text
-src/
-├── controllers/          # Business logic handlers
-│   ├── comment.controller.js
-│   ├── dashboard.controller.js
-│   ├── feed.controller.js
-│   ├── healthcheck.controller.js
-│   ├── like.controller.js
-│   ├── playlist.controller.js
-│   ├── subscription.controller.js
-│   ├── tweet.controller.js
-│   ├── user.controller.js
-│   └── video.controller.js
-├── db/                   # MongoDB connection logic
-│   └── index.js
-├── middlewares/          # Express request interceptors
-│   ├── auth.middleware.js       # verifyJWT token extraction & verification
-│   └── multer.middleware.js     # Multipart file processing
-├── models/               # Mongoose schema definitions
-│   ├── comment.models.js
-│   ├── like.models.js
-│   ├── playlist.models.js
-│   ├── subscription.models.js
-│   ├── tweet.models.js
-│   ├── user.models.js
-│   └── video.models.js
-├── routes/               # Express REST route definitions
-│   ├── comment.routes.js
-│   ├── dashboard.routes.js
-│   ├── feed.routes.js
-│   ├── healthcheck.routes.js
-│   ├── like.routes.js
-│   ├── playlist.routes.js
-│   ├── subscription.routes.js
-│   ├── tweet.routes.js
-│   ├── user.routes.js
-│   └── video.routes.js
-├── utils/                # Reusable engineering utilities
-│   ├── ApiError.js              # Standardized HTTP error class
-│   ├── ApiResponse.js           # Consistent JSON response envelope
-│   ├── asyncHandler.js          # Promise wrapper eliminating try/catch boilerplate
-│   ├── cloudinary.js            # Cloudinary upload and deletion helpers
-│   ├── redis.js                 # Resilient Redis cache & view buffer client
-│   ├── s3.js                    # AWS S3 streaming upload & delete adapter
-│   ├── storage.js               # Unified storage facade (Cloudinary | S3)
-│   └── viewFlushWorker.js       # 60s background batch flusher (Video.bulkWrite)
-├── app.js                # Express app configuration & middleware pipeline
-├── constants.js          # Global application constants
-└── index.js              # Application entry point & server listener
+├── src/
+│   ├── controllers/          # 10 RESTful business-logic modules
+│   ├── db/                   # MongoDB Atlas connection logic
+│   ├── middlewares/          # verifyJWT, optionalVerifyJWT, Multer upload limits
+│   ├── models/               # 7 Mongoose schemas + partial unique & compound indexes
+│   ├── routes/               # Express v5 route definitions
+│   ├── utils/
+│   │   ├── ApiError.js / ApiResponse.js / asyncHandler.js
+│   │   ├── embeddings.js     # Gemini text-embedding-004 vector generator
+│   │   ├── redis.js          # Cache-Aside, 5m view dedup & INCR/SADD buffer
+│   │   ├── viewFlushWorker.js# 60s atomic batch flusher with failure restore
+│   │   ├── s3.js / cloudinary.js / storage.js
+│   ├── app.js                # Security middleware, rate limiters, routes & error handler
+│   └── index.js              # Entry point, DB boot, worker start & graceful shutdown
+├── tests/
+│   └── api.test.js           # 13 Vitest + Supertest smoke & security tests
+├── frontend_redesigned/      # React + Vite + Tailwind CSS client (Vercel + Analytics)
+├── Dockerfile                # Non-root node:22-alpine container image
+└── ovp-backend.postman_collection.json
 ```
 
 ---
 
-## 📡 API Reference
+## 📡 API Reference (47 Endpoints Across 10 Modules)
 
-- **🌐 Live Production URL:** `https://twitube-backend-0o2g.onrender.com/api/v1`
-- **💻 Local Development URL:** `http://localhost:8000/api/v1`
+- **🌐 Live Production API:** `https://twitube-backend-0o2g.onrender.com/api/v1`
+- **💻 Local Development API:** `http://localhost:8000/api/v1`
 
 ### 1. Healthcheck
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/healthcheck` | Public | Returns server health and status |
+| `GET` | `/healthcheck` | Public | Returns server health and status (mounted before rate limiter) |
 
 ### 2. Authentication & Users
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/users/register` | Public | Register new user with avatar & cover image |
-| `POST` | `/users/login` | Public (Rate-limited) | Login user and issue Access & Refresh tokens |
-| `POST` | `/users/logout` | Protected | Logout user and clear tokens |
-| `POST` | `/users/refresh-token` | Public | Renew expired access token using refresh token |
-| `POST` | `/users/change-password` | Protected | Update user password |
+| `POST` | `/users/register` | Public | Register user (email/password validation, `finally` temp-file cleanup) |
+| `POST` | `/users/login` | Public (Rate-limited) | Login user, issue Access JWT + hashed multi-device Refresh JWT |
+| `POST` | `/users/logout` | Protected | Revoke **only** the current device's hashed refresh token & clear cookies |
+| `POST` | `/users/refresh-token` | Public | Rotate device refresh token and issue fresh Access & Refresh tokens |
+| `POST` | `/users/change-password` | Protected | Update user password (min 6 chars) |
 | `GET` | `/users/current-user` | Protected | Fetch authenticated user profile |
-| `PATCH`| `/users/update-account` | Protected | Update full name and email |
-| `PATCH`| `/users/avatar` | Protected | Upload new avatar image to Cloudinary |
-| `PATCH`| `/users/cover-image` | Protected | Upload new cover image to Cloudinary |
-| `GET` | `/users/c/:username` | Protected | Get channel profile with subscriber stats |
-| `GET` | `/users/history` | Protected | Get user watch history with video aggregation |
+| `PATCH`| `/users/update-account` | Protected | Update full name and validated email |
+| `PATCH`| `/users/avatar` | Protected | Upload new avatar image & delete old asset |
+| `PATCH`| `/users/cover-image` | Protected | Upload new cover image & delete old asset |
+| `GET` | `/users/c/:username` | Optional Auth | Channel profile with `$count` subscriber stats & `isSubscribed` |
+| `GET` | `/users/history` | Protected | Recency-ordered watch history (`$indexOfArray`) hiding others' private videos |
 
-### 3. Video Management
+### 3. Video Management & Semantic Search
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/videos` | Public | Search, sort, and paginate videos (`?page=1&limit=10&query=...`) |
-| `POST` | `/videos` | Protected | Upload video file and thumbnail via Multer to Storage Adapter |
-| `POST` | `/videos/presigned-url` | Protected | Generate 5-minute AWS S3 Presigned PUT URL (MIME-allowlisted) |
-| `POST` | `/videos/confirm-upload` | Protected | Save direct-to-S3 uploaded video metadata in MongoDB |
-| `GET` | `/videos/:videoId` | Public / Optional Auth | Fetch video details, owner profile, increment views, & append watchHistory |
-| `PATCH`| `/videos/:videoId` | Protected | Update title, description, or thumbnail (owner-verified) |
-| `DELETE`| `/videos/:videoId` | Protected | Delete video and thumbnail from S3/Cloudinary and DB |
-| `PATCH`| `/videos/toggle/publish/:videoId` | Protected | Toggle video public/private visibility |
+| `GET` | `/videos` | Public | ReDoS-safe search, whitelisted sort, & clamped pagination (`?page=1&limit=10`) |
+| `GET` | `/videos/semantic-search` | Public | AI semantic vector search (`$vectorSearch`) with automatic regex fallback |
+| `POST` | `/videos` | Protected | Upload video + thumbnail via Multer & generate Gemini embedding |
+| `POST` | `/videos/presigned-url` | Protected | Generate 5-minute S3 Presigned PUT URL scoped to `<folder>/<userId>/` |
+| `POST` | `/videos/confirm-upload` | Protected | Verify trusted S3 URL ownership, generate embedding, & save Video |
+| `GET` | `/videos/:videoId` | Optional Auth | Video details, owner `subscribersCount`/`isSubscribed`, deduped view, & watchHistory |
+| `PATCH`| `/videos/:videoId` | Protected | Update title, description, or optional thumbnail (regenerates embedding) |
+| `DELETE`| `/videos/:videoId` | Protected | Delete media from S3/Cloudinary + parallel cascade cleanup in MongoDB |
+| `PATCH`| `/videos/toggle/publish/:videoId` | Protected | Toggle visibility & return `{ isPublished }` |
 
 ### 4. Comments
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/comments/:videoId` | Public | Paginated comments for a video with user profiles & likes count |
-| `POST` | `/comments/:videoId` | Protected | Add a new comment to a video |
-| `PATCH`| `/comments/c/:commentId` | Protected | Edit comment content |
-| `DELETE`| `/comments/c/:commentId` | Protected | Delete a comment |
+| `GET` | `/comments/:videoId` | Optional Auth | Paginated comments with `likesCount` & `isLiked` (blocks private videos) |
+| `POST` | `/comments/:videoId` | Protected | Add a comment (enforces video exists & is published or owned by caller) |
+| `PATCH`| `/comments/c/:commentId` | Protected | Edit comment content (owner only) |
+| `DELETE`| `/comments/c/:commentId` | Protected | Delete comment (commenter **or** video owner) + cascade delete comment likes |
 
 ### 5. Likes
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/likes/toggle/v/:videoId` | Protected | Toggle like on a video |
-| `POST` | `/likes/toggle/c/:commentId` | Protected | Toggle like on a comment |
-| `POST` | `/likes/toggle/t/:tweetId` | Protected | Toggle like on a tweet |
-| `GET` | `/likes/videos` | Protected | Get all videos liked by authenticated user |
+| `POST` | `/likes/toggle/v/:videoId` | Protected | Toggle video like (blocks private videos) & return `{ liked }` |
+| `POST` | `/likes/toggle/c/:commentId` | Protected | Toggle comment like & return `{ liked }` |
+| `POST` | `/likes/toggle/t/:tweetId` | Protected | Toggle tweet like & return `{ liked }` |
+| `GET` | `/likes/videos` | Protected | Fetch liked public videos (or caller's own drafts) |
 
 ### 6. Subscriptions
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/subscriptions/c/:channelId` | Protected | Toggle subscribe / unsubscribe to a channel |
+| `POST` | `/subscriptions/c/:channelId` | Protected | Toggle subscribe/unsubscribe (blocks self-subscribe) & return `{ subscribed }` |
 | `GET` | `/subscriptions/c/:channelId` | Protected | Get list of subscribers for a channel |
 | `GET` | `/subscriptions/u/:subscriberId` | Protected | Get list of channels a user has subscribed to |
 
@@ -150,20 +134,20 @@ src/
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/playlists` | Protected | Create a new playlist |
-| `GET` | `/playlists/:playlistId` | Public | Fetch playlist details with populated video documents |
-| `GET` | `/playlists/user/:userId` | Public | Fetch all public playlists for a user |
+| `GET` | `/playlists/:playlistId` | Optional Auth | Fetch playlist details (filters out others' private videos) |
+| `GET` | `/playlists/user/:userId` | Optional Auth | Fetch user playlists (filters out others' private videos) |
 | `PATCH`| `/playlists/:playlistId` | Protected | Update playlist title and description |
 | `DELETE`| `/playlists/:playlistId` | Protected | Delete a playlist |
-| `PATCH`| `/playlists/add/:videoId/:playlistId` | Protected | Add video to playlist (`$addToSet`) |
+| `PATCH`| `/playlists/add/:videoId/:playlistId` | Protected | Verify video exists & add atomically (`$addToSet`) |
 | `PATCH`| `/playlists/remove/:videoId/:playlistId`| Protected | Remove video from playlist (`$pull`) |
 
 ### 8. Community Tweets
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/tweets` | Protected | Publish a community tweet |
-| `GET` | `/tweets/user/:userId` | Public | Fetch user tweets with author profile and like counts |
+| `GET` | `/tweets/user/:userId` | Public | Fetch user tweets with author profile and `likesCount` |
 | `PATCH`| `/tweets/:tweetId` | Protected | Edit tweet content |
-| `DELETE`| `/tweets/:tweetId` | Protected | Delete a tweet |
+| `DELETE`| `/tweets/:tweetId` | Protected | Delete tweet & cascade clean comments/likes |
 
 ### 9. Creator Dashboard
 | Method | Endpoint | Access | Description |
@@ -174,33 +158,34 @@ src/
 ### 10. Unified Feed
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/feed` | Protected | Unified chronological timeline (Videos + Tweets) from subscribed channels |
-| `GET` | `/feed/explore` | Public | Global discovery timeline mixing Videos + Tweets across all creators |
+| `GET` | `/feed` | Protected | Chronological feed (Videos + Tweets) from subscribed channels (`?cursor=`) |
+| `GET` | `/feed/explore` | Public | Global discovery feed mixing Videos + Tweets (`?cursor=`) |
 
 ---
 
 ## ⚙️ Environment Variables
 
-Create a `.env` file in the root directory and add the following keys (refer to `.env.sample`):
+Create a `.env` file in the root directory (refer to `.env.sample`):
 
 ```env
 PORT=8000
+NODE_ENV=production
 MONGODB_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net
-CORS_ORIGIN=*
+CORS_ORIGIN=https://ovp-backend.vercel.app,http://localhost:5173
 ACCESS_TOKEN_SECRET=your_super_secret_access_token_key_here
 ACCESS_TOKEN_EXPIRY=1d
 REFRESH_TOKEN_SECRET=your_super_secret_refresh_token_key_here
 REFRESH_TOKEN_EXPIRY=10d
 
 # Storage Provider Selection (cloudinary | s3)
-STORAGE_PROVIDER=cloudinary
+STORAGE_PROVIDER=s3
 
 # Cloudinary Config
 CLOUDINARY_CLOUD_NAME=your_cloudinary_name
 CLOUDINARY_API_KEY=your_cloudinary_api_key
 CLOUDINARY_API_SECRET=your_cloudinary_api_secret
 
-# AWS S3 Config (Optional - when STORAGE_PROVIDER=s3)
+# AWS S3 Config
 AWS_REGION=ap-south-1
 AWS_ACCESS_KEY_ID=your_aws_access_key
 AWS_SECRET_ACCESS_KEY=your_aws_secret_key
@@ -208,51 +193,41 @@ AWS_BUCKET_NAME=your_s3_bucket_name
 
 # Redis Caching & View Buffering (Optional - falls back to MongoDB if omitted)
 REDIS_URL=redis://localhost:6379
+
+# Semantic Video Search (Optional - falls back to regex search if omitted)
+GEMINI_API_KEY=your_gemini_api_key
 ```
 
 ---
 
-## 🛠️ Installation & Setup
+## 🛠️ Installation & Running Tests
 
-1. **Clone the repository:**
+1. **Clone & install backend dependencies:**
    ```bash
    git clone https://github.com/aiharshh/ovp-backend.git
    cd ovp-backend
-   ```
-
-2. **Install dependencies:**
-   ```bash
    npm install
    ```
-
-3. **Configure environment variables:**
+2. **Run backend server & tests:**
    ```bash
-   cp .env.sample .env
-   # Fill in your MongoDB connection string, Redis URL, and Cloudinary/AWS credentials
+   npm run dev        # Development server
+   npm test           # 13 Vitest + Supertest smoke & security tests
+   npm run lint       # ESLint check
    ```
-
-4. **Run locally (or with Docker):**
+3. **Run frontend (`frontend_redesigned/`) locally:**
    ```bash
-   # Option A: Standard Node dev server
+   cd frontend_redesigned
+   npm install
    npm run dev
-
-   # Option B: Production Docker Container
-   docker build -t twitube-backend .
-   docker run -p 8000:8000 --env-file .env twitube-backend
    ```
-
-5. **Verify the server is running:**
-   Visit `http://localhost:8000/api/v1/healthcheck` (or import `ovp-backend.postman_collection.json` into Postman).
 
 ---
 
-## 🛡️ Security Best Practices Implemented
+## 🛡️ Security & Hardening Summary
 
-- **Password Hashing:** Passwords are never stored in plaintext; salted and hashed with `bcrypt` (10 rounds).
-- **HTTP-Only Cookies:** Tokens stored in cookies are flagged `httpOnly: true` and `secure: true` to prevent Cross-Site Scripting (XSS) extraction.
-- **Resource Ownership Verification:** Strict authorization gates guarantee that only document owners can update or delete videos, tweets, comments, and playlists.
-- **DDoS & Spam Mitigation:** Rate limiting caps burst requests to 100 per 15 minutes, with dedicated limits on authentication routes.
-- **Secure File Validation:** Uploads are strictly intercepted, validated, and scrubbed from the local filesystem immediately after Cloudinary CDN ingestion.
+- **Auth & Multi-Device Sessions:** `bcrypt` (10 rounds), `Authorization: Bearer` header precedence, `HttpOnly` + `Secure` + `SameSite=None` cookies, and **SHA-256 hashed** `refreshTokens` (max 5 active devices).
+- **Injection & Abuse Guards:** Explicit `typeof === "string"` checks (blocking `$ne` NoSQL operator injection), ReDoS-safe `escapeRegex`, `16 KB` JSON payload caps, `helmet` headers, explicit `CORS_ORIGIN` callback (no fail-open `*`), and proxy-aware rate limiting (`300 req/15m` API, `5 failed req/15m` login with `skipSuccessfulRequests: true`).
+- **Data Integrity & Privacy:** Compound unique `partialFilterExpression` indexes on `Like`, unique `{ subscriber, channel }` index on `Subscription`, strict private-video access controls, S3 key scoping (`<folder>/<userId>/`), and `E11000` $\rightarrow$ `409 Conflict` error mapping.
 
 ---
 
@@ -260,3 +235,4 @@ REDIS_URL=redis://localhost:6379
 
 **Harsh Hublikar**  
 - GitHub: [@aiharshh](https://github.com/aiharshh)
+- Live App: [ovp-backend.vercel.app](https://ovp-backend.vercel.app)
