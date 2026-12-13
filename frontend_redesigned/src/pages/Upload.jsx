@@ -1,0 +1,207 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import { useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, FileVideo, ImagePlus, Lock, Globe, UploadCloud, X } from 'lucide-react';
+import { Field, Segmented, Spinner, cx } from '../components/ui';
+import { api, errMsg, patch, post } from '../lib/api';
+import { useToast } from '../lib/toast';
+import { useTitle } from '../lib/hooks';
+import { fmtDur } from '../lib/format';
+
+const OK_TYPES = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska'];
+
+// Opens the video in memory to read its length and to grab a still frame for the thumbnail.
+function openVideo(url) {
+  return new Promise((resolve, reject) => {
+    const v = document.createElement('video');
+    v.preload = 'auto'; v.muted = true; v.playsInline = true; v.src = url;
+    v.onloadedmetadata = () => resolve(v);
+    v.onerror = () => reject(new Error('This file could not be read as a video.'));
+  });
+}
+function frameAt(v, t) {
+  return new Promise((resolve, reject) => {
+    const draw = () => {
+      const w = Math.min(1280, v.videoWidth || 1280);
+      const h = Math.round(w * ((v.videoHeight || 720) / (v.videoWidth || 1280)));
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(v, 0, 0, w, h);
+      c.toBlob((b) => (b ? resolve(new File([b], 'thumbnail.jpg', { type: 'image/jpeg' })) : reject(new Error('No frame'))), 'image/jpeg', 0.86);
+    };
+    v.onseeked = draw;
+    v.currentTime = Math.max(0, Math.min(t, (v.duration || t) - 0.1));
+  });
+}
+
+export default function Upload() {
+  useTitle('Upload');
+  const nav = useNavigate();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const input = useRef(null);
+  const probe = useRef(null);
+  const abort = useRef(null);
+  const [file, setFile] = useState(null);
+  const [url, setUrl] = useState('');
+  const [duration, setDuration] = useState(0);
+  const [title, setTitle] = useState('');
+  const [desc, setDesc] = useState('');
+  const [isPublic, setPublic] = useState(true);
+  const [thumb, setThumb] = useState(null);
+  const [thumbUrl, setThumbUrl] = useState('');
+  const [frame, setFrame] = useState(10);          // percent along the video
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [pct, setPct] = useState(0);
+  const [stage, setStage] = useState('');
+  const [drag, setDrag] = useState(false);
+
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  useEffect(() => () => { if (thumbUrl) URL.revokeObjectURL(thumbUrl); }, [thumbUrl]);
+  useEffect(() => {
+    if (!busy) return undefined;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [busy]);
+
+  const setThumbnail = useCallback((f) => { setThumb(f); setThumbUrl(f ? URL.createObjectURL(f) : ''); }, []);
+
+  const pick = async (f) => {
+    setError('');
+    if (!f) return;
+    if (!OK_TYPES.includes(f.type)) { setError('Please choose an MP4, MOV, WebM or MKV video.'); return; }
+    const u = URL.createObjectURL(f);
+    try {
+      const v = await openVideo(u);
+      probe.current = v;
+      setFile(f); setUrl(u); setDuration(Number.isFinite(v.duration) ? v.duration : 0);
+      setTitle((t) => t || f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim());
+      setFrame(10);
+      try { setThumbnail(await frameAt(v, (v.duration || 10) * 0.1)); } catch { /* user can upload an image instead */ }
+    } catch (e) { URL.revokeObjectURL(u); setError(e.message); }
+  };
+
+  const grab = async (percent) => {
+    setFrame(percent);
+    if (!probe.current) return;
+    try { setThumbnail(await frameAt(probe.current, (probe.current.duration || 10) * (percent / 100))); } catch { /* ignore */ }
+  };
+
+  const reset = () => { setFile(null); setUrl(''); setThumbnail(null); setDuration(0); setTitle(''); setDesc(''); setError(''); probe.current = null; };
+
+  const putToStorage = (uploadUrl, blob, onProgress, signal) =>
+    // Plain axios on purpose: S3 must NOT receive our Authorization header.
+    axios.put(uploadUrl, blob, { headers: { 'Content-Type': blob.type }, onUploadProgress: (e) => e.total && onProgress(e.loaded / e.total), signal, timeout: 0 });
+
+  const presign = (f, folder) => post('/videos/presigned-url', { fileName: f.name, fileType: f.type, folder });
+
+  const publish = async () => {
+    if (!file || !title.trim()) return;
+    setError(''); setBusy(true); setPct(0);
+    const ctl = new AbortController(); abort.current = ctl;
+    const description = desc.trim() || title.trim();   // the backend requires a description
+    let video;
+    try {
+      let direct = true; let pv; let pt;
+      try {
+        setStage('Preparing upload');
+        [pv, pt] = await Promise.all([presign(file, 'videos'), thumb ? presign(thumb, 'thumbnails') : null]);
+      } catch (e) {
+        const s = e.response?.status;
+        if (s && s < 500) throw e;       // a real "no" from the server (login, bad file type): do not retry another way
+        direct = false;                   // storage not configured for direct upload: fall back to the normal upload route
+      }
+
+      if (direct) {
+        setStage('Uploading thumbnail');
+        if (thumb) await putToStorage(pt.uploadUrl, thumb, () => {}, ctl.signal);
+        setStage('Uploading video');
+        await putToStorage(pv.uploadUrl, file, (r) => setPct(Math.round(r * 94)), ctl.signal);
+        setStage('Publishing'); setPct(96);
+        video = await post('/videos/confirm-upload', { title: title.trim(), description, videoUrl: pv.publicUrl, thumbnailUrl: pt?.publicUrl || pv.publicUrl, duration });
+      } else {
+        if (file.size > 100 * 1024 * 1024) throw new Error('This server can only take videos up to 100 MB right now. Try a smaller file.');
+        setStage('Uploading video');
+        const fd = new FormData();
+        fd.append('title', title.trim()); fd.append('description', description);
+        fd.append('videoFile', file); if (thumb) fd.append('thumbnail', thumb);
+        const r = await api.post('/videos', fd, { timeout: 0, signal: ctl.signal, onUploadProgress: (e) => e.total && setPct(Math.round((e.loaded / e.total) * 95)) });
+        video = r.data.data;
+      }
+
+      if (!isPublic) { try { await patch(`/videos/toggle/publish/${video._id}`); } catch { /* it stays public; the toast below tells the user */ toast.error('Uploaded, but could not make it private. Change it in Studio.'); } }
+      setPct(100); setStage('Done');
+      ['videos', 'feed', 'studio', 'stats'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+      toast.ok('Your video is live');
+      nav(`/watch/${video._id}`);
+    } catch (e) {
+      setError(e?.code === 'ERR_CANCELED' ? 'Upload cancelled.' : errMsg(e, 'Upload failed. Please try again.'));
+      setBusy(false);
+    }
+  };
+
+  const cancel = () => abort.current?.abort();
+
+  return (
+    <div className="page max-w-3xl">
+      <h1 className="mb-1 font-title text-3xl md:text-4xl">Upload a video</h1>
+      <p className="mb-6 text-sm text-mute">MP4, MOV, WebM or MKV. Keep this tab open until it finishes.</p>
+
+      {!file ? (
+        <button type="button" onClick={() => input.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+          onDrop={(e) => { e.preventDefault(); setDrag(false); pick(e.dataTransfer.files?.[0]); }}
+          className={cx('flex w-full flex-col items-center gap-3 rounded-3xl border-2 border-dashed px-6 py-16 text-center transition-colors', drag ? 'border-beam bg-beam/10' : 'border-line bg-surface hover:border-mute')}>
+          <span className="grid h-16 w-16 place-items-center rounded-2xl bg-raised text-ink"><UploadCloud size={30} /></span>
+          <span className="font-title text-xl">Choose a video</span>
+          <span className="text-sm text-mute">or drag it here</span>
+          <input ref={input} type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" hidden onChange={(e) => { pick(e.target.files?.[0]); e.target.value = ''; }} />
+        </button>
+      ) : (
+        <div className="space-y-6">
+          <div className="panel flex items-center gap-3 p-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-raised"><FileVideo size={22} /></span>
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{file.name}</p><p className="text-xs text-mute">{(file.size / 1048576).toFixed(1)} MB{duration ? `, ${fmtDur(duration)}` : ''}</p></div>
+            {!busy && <button className="icon-btn" onClick={reset} aria-label="Remove file"><X size={19} /></button>}
+          </div>
+
+          <Field label="Title"><input className="field" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} disabled={busy} /></Field>
+          <Field label="Description" hint="Leave empty to reuse the title."><textarea className="field min-h-[110px]" value={desc} onChange={(e) => setDesc(e.target.value)} disabled={busy} /></Field>
+
+          <div>
+            <span className="mb-2 block text-sm font-semibold">Thumbnail</span>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+              <div className="aspect-video w-full overflow-hidden rounded-2xl bg-raised sm:w-64">{thumbUrl && <img src={thumbUrl} alt="Thumbnail preview" className="h-full w-full object-cover" />}</div>
+              <div className="min-w-0 flex-1 space-y-3">
+                <label className="block text-sm"><span className="mb-1 block text-mute">Pick a moment from the video</span>
+                  <input type="range" min="0" max="100" value={frame} disabled={busy} onChange={(e) => setFrame(Number(e.target.value))} onPointerUp={(e) => grab(Number(e.currentTarget.value))} onKeyUp={(e) => grab(Number(e.currentTarget.value))} className="w-full accent-[rgb(var(--beam))]" />
+                </label>
+                <label className="btn btn-quiet cursor-pointer"><ImagePlus size={17} />Use my own image<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy} onChange={(e) => { if (e.target.files?.[0]) setThumbnail(e.target.files[0]); }} /></label>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <span className="mb-2 block text-sm font-semibold">Who can watch</span>
+            <Segmented value={isPublic ? 'public' : 'private'} onChange={(v) => setPublic(v === 'public')} options={[{ value: 'public', label: 'Public', icon: <Globe size={15} /> }, { value: 'private', label: 'Only me', icon: <Lock size={15} /> }]} />
+          </div>
+
+          {error && <p role="alert" className="rounded-xl bg-like/10 px-4 py-3 text-sm font-medium text-like">{error}</p>}
+
+          {busy ? (
+            <div className="panel p-4">
+              <div className="mb-2 flex items-center justify-between text-sm font-semibold"><span className="inline-flex items-center gap-2">{pct < 100 ? <Spinner size={16} /> : <CheckCircle2 size={17} className="text-ok" />}{stage}</span><span className="tabular-nums">{pct}%</span></div>
+              <div className="h-2.5 overflow-hidden rounded-full bg-raised"><div className="bars-run h-full rounded-full transition-[width] duration-300" style={{ width: `${pct}%`, backgroundSize: '200% 100%' }} /></div>
+              {pct < 96 && <button className="btn btn-quiet btn-sm mt-3" onClick={cancel}>Cancel upload</button>}
+            </div>
+          ) : (
+            <div className="flex justify-end"><button className="btn btn-primary px-6" onClick={publish} disabled={!title.trim()}><UploadCloud size={18} />Publish</button></div>
+          )}
+        </div>
+      )}
+      {!file && error && <p role="alert" className="mt-4 rounded-xl bg-like/10 px-4 py-3 text-sm font-medium text-like">{error}</p>}
+    </div>
+  );
+}

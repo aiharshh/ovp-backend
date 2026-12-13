@@ -1,0 +1,47 @@
+import { lazy, Suspense } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import Layout from './components/Layout';
+import Protected from './components/Protected';
+import { Spinner } from './components/ui';
+
+// Each page is its own chunk, so the first load only downloads what the first screen needs.
+const Home = lazy(() => import('./pages/Home'));
+const Explore = lazy(() => import('./pages/Explore'));
+const Shorts = lazy(() => import('./pages/Shorts'));
+const Watch = lazy(() => import('./pages/Watch'));
+const Channel = lazy(() => import('./pages/Channel'));
+const Following = lazy(() => import('./pages/Following'));
+const Library = lazy(() => import('./pages/Library'));
+const Playlist = lazy(() => import('./pages/Playlist'));
+const Studio = lazy(() => import('./pages/Studio'));
+const Upload = lazy(() => import('./pages/Upload'));
+const Settings = lazy(() => import('./pages/Settings'));
+const Auth = lazy(() => import('./pages/Auth'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+
+const Loading = () => <div className="grid min-h-[60dvh] place-items-center text-mute"><Spinner size={28} /></div>;
+
+export default function App() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <Routes>
+        <Route path="login" element={<Auth mode="login" />} />
+        <Route path="register" element={<Auth mode="register" />} />
+        <Route element={<Layout />}>
+          <Route index element={<Home />} />
+          <Route path="explore" element={<Explore />} />
+          <Route path="shorts" element={<Shorts />} />
+          <Route path="watch/:id" element={<Watch />} />
+          <Route path="c/:username/:tab?" element={<Channel />} />
+          <Route path="playlist/:id" element={<Playlist />} />
+          <Route path="following" element={<Protected title="Follow your favourite creators" text="Sign in to see new videos and posts from the channels you follow."><Following /></Protected>} />
+          <Route path="library/:tab?" element={<Protected title="Your library lives here" text="Sign in to see your history, liked videos and playlists."><Library /></Protected>} />
+          <Route path="studio" element={<Protected title="Manage your videos" text="Sign in to upload, edit and track your videos."><Studio /></Protected>} />
+          <Route path="upload" element={<Protected title="Share a video" text="Sign in to upload your first video."><Upload /></Protected>} />
+          <Route path="settings" element={<Protected title="Your settings"><Settings /></Protected>} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </Suspense>
+  );
+}

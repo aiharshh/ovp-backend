@@ -1,0 +1,109 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ---------- Design tokens (RGB triplets so Tailwind can add opacity) ---------- */
+:root {
+  --bg: 242 244 248;
+  --surface: 255 255 255;
+  --raised: 232 236 244;
+  --ink: 14 18 32;
+  --mute: 91 100 119;
+  --line: 221 226 237;
+  --beam: 47 75 255;      /* primary actions, links, focus */
+  --on-beam: 255 255 255;
+  --like: 214 36 112;
+  --warn: 217 130 10;
+  --ok: 18 140 92;
+  color-scheme: light;
+}
+.dark {
+  --bg: 10 13 22;
+  --surface: 18 23 38;
+  --raised: 28 35 56;
+  --ink: 236 240 248;
+  --mute: 152 162 184;
+  --line: 38 46 70;
+  --beam: 112 135 255;
+  --on-beam: 8 10 20;
+  --like: 255 94 155;
+  --warn: 245 166 35;
+  --ok: 61 214 140;
+  color-scheme: dark;
+}
+
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
+body {
+  @apply bg-bg font-sans text-[15px] leading-[1.5] text-ink antialiased;
+  min-height: 100dvh;
+  -webkit-tap-highlight-color: transparent;
+  overflow-wrap: anywhere;
+}
+img, video { @apply max-w-full; }
+button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+button { @apply cursor-pointer; }
+:focus-visible { outline: 2px solid rgb(var(--beam)); outline-offset: 2px; border-radius: 6px; }
+::selection { background: rgb(var(--beam) / .25); }
+* { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Notch / home-indicator safety (installed app, iPhone, Android gesture bar) */
+.pt-safe { padding-top: env(safe-area-inset-top); }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+
+/* ---------- Signature: the test-card color bars ---------- */
+.bars {
+  background-image: linear-gradient(90deg,
+    #FFD23F 0 16.66%, #2EC4D6 0 33.33%, #3DD68C 0 50%,
+    #F0368C 0 66.66%, #FF5A3C 0 83.33%, #4C6FFF 0 100%);
+}
+.bars-run {
+  background-image: linear-gradient(90deg,
+    #FFD23F 0 8.33%, #2EC4D6 0 16.66%, #3DD68C 0 25%, #F0368C 0 33.33%, #FF5A3C 0 41.66%, #4C6FFF 0 50%,
+    #FFD23F 0 58.33%, #2EC4D6 0 66.66%, #3DD68C 0 75%, #F0368C 0 83.33%, #FF5A3C 0 91.66%, #4C6FFF 0 100%);
+  background-size: 200% 100%;
+}
+
+@layer components {
+  .font-title { @apply font-display font-bold tracking-tight; font-stretch: 90%; }
+  .btn {
+    @apply inline-flex min-h-[40px] select-none items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition-colors active:scale-[.98] disabled:pointer-events-none disabled:opacity-50;
+  }
+  .btn-primary { @apply bg-beam text-on-beam hover:brightness-110; }
+  .btn-ink { @apply bg-ink text-bg hover:opacity-90; }
+  .btn-quiet { @apply bg-raised text-ink hover:bg-line; }
+  .btn-danger { @apply bg-like text-white hover:brightness-110; }
+  .btn-ghost { @apply text-ink hover:bg-raised; }
+  .btn-sm { @apply min-h-[34px] px-3 text-[13px]; }
+  .icon-btn { @apply inline-grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-raised active:scale-95 disabled:opacity-50; }
+  .field {
+    @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[15px] text-ink outline-none transition placeholder:text-mute/70 focus:border-beam focus:ring-4 focus:ring-beam/15;
+  }
+  .chip { @apply inline-flex min-h-[34px] shrink-0 items-center rounded-full bg-raised px-3.5 text-[13px] font-semibold text-ink transition-colors hover:bg-line; }
+  .chip-on { @apply bg-ink text-bg hover:bg-ink; }
+  .panel { @apply rounded-2xl border border-line bg-surface; }
+  .menu-item { @apply flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-raised; }
+}
+
+.skeleton { position: relative; overflow: hidden; background: rgb(var(--raised)); }
+.skeleton::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(var(--surface) / .6), transparent);
+  animation: shimmer 1.4s infinite;
+}
+
+/* Shorts: one full-height video per swipe */
+.snap-feed { scroll-snap-type: y mandatory; overscroll-behavior-y: contain; }
+.snap-item { scroll-snap-align: start; scroll-snap-stop: always; }
+
+/* The shared <video> lives in different containers (watch page, mini player) */
+.player-host video { width: 100%; height: 100%; background: #000; object-fit: contain; display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}
+
+@layer components {
+  .page { @apply mx-auto w-full max-w-[1480px] px-4 py-4 md:px-6 md:py-6; }
+}
