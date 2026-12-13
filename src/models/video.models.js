@@ -33,6 +33,10 @@ const videoSchema = new mongoose.Schema({
     owner: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
+    },
+    embedding: {
+        type: [Number],
+        select: false // bcz mongoose never send 768 numbers to the frontend in normal queries
     }
 }, {timestamps: true})
 

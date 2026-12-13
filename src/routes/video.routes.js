@@ -8,8 +8,8 @@ import {
     deleteAVideo,
     toggleVideoVisibility,
     getPresignedUploadUrl,
-    confirmDirectVideoUpload
-
+    confirmDirectVideoUpload,
+    semanticSearchVideos
 } from "../controllers/video.controller.js";
 
 import { upload } from "../middlewares/multer.middleware.js";
@@ -27,7 +27,7 @@ router.route("/")
     ]),
     publishAVideo
 );
-
+router.route("/semantic-search").get(semanticSearchVideos);
 router
     .route("/:videoId")
     .get(optionalVerifyJWT, getVideoById)

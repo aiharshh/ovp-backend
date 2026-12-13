@@ -10,6 +10,7 @@ import { generatePresignedUploadUrl } from "../utils/s3.js";
 import { Comment } from "../models/comment.models.js"
 import { Like } from "../models/like.models.js"
 import { Playlist } from "../models/playlist.models.js";
+import { generateEmbedding } from "../utils/embeddings.js";
 import fs from "fs";
 
 const ALLOWED_SORT_FIELDS = new Set(["createdAt", "views", "duration", "title"]);
@@ -227,6 +228,8 @@ const publishAVideo = asyncHandler( async(req, res)=> {
         if (!thumbnail?.url) {
             throw new ApiError(400, "Thumbnail upload fail");
         }
+        // semantic search!
+        const embedding = await generateEmbedding(`${title.trim()}\n${description.trim()}`);
 
         const video = await Video.create({
             title: title.trim(),
@@ -235,7 +238,8 @@ const publishAVideo = asyncHandler( async(req, res)=> {
             videoFile: videoFile.url,
             thumbnail: thumbnail.url,
             owner: req.user._id,
-            isPublished: true
+            isPublished: true,
+            ...(embedding ? { embedding } : {})
         });
 
         await invalidateCachePattern("videos:feed:*"); // from redis
@@ -605,6 +609,8 @@ const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
     const parsedDuration = Number(duration);
     const safeDuration = Number.isFinite(parsedDuration) && parsedDuration >= 0 ? parsedDuration : 0;
 
+    const embedding = await generateEmbedding(`${title.trim()}\n${description.trim()}`);
+
     const video = await Video.create({
         title: title.trim(),
         description: description.trim(),
@@ -612,7 +618,8 @@ const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
         thumbnail: thumbnailUrl,
         duration: safeDuration || 0,
         owner: req.user?._id,
-        isPublished: true
+        isPublished: true,
+        ...(embedding ? { embedding } : {})
     })
 
     await invalidateCachePattern("videos:feed:*");
@@ -628,6 +635,78 @@ const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
     )
 })
 
+const semanticSearchVideos = asyncHandler( async(req, res) => {
+    const normalizedQuery = typeof req.query.query === "string" ? req.query.query.trim().slice(0, 100) : "";
+    if (!normalizedQuery) {
+        throw new ApiError(400, "Search query is required");
+    }
+    const parsedLimit = Math.min(20, Math.max(1, parseInt(req.query.limit, 10) || 10));
+
+    const cacheKey = `videos:semantic:${normalizedQuery.toLowerCase()}:${parsedLimit}`;
+    const cached = await getCache(cacheKey);
+    if (cached) {
+        return res.status(200).json(new ApiResponse(200, cached, "Semantic search fetched from cache"));
+    }
+    let results = [];
+    let mode = "keyword-fallback";
+
+    const queryVector = await generateEmbedding(normalizedQuery);
+    if (queryVector) {
+        try {
+            results = await Video.aggregate([
+                {
+                    $vectorSearch: {
+                        index: "video_vector_index",
+                        path: "embedding",
+                        queryVector,
+                        numCandidates: 100,
+                        limit: parsedLimit,
+                        filter: { isPublished: true }
+                    }
+                },
+                { $addFields: { score: { $meta: "vectorSearchScore" } } },
+                {
+                    $lookup: {
+                        from: "users",
+                        localField: "owner",
+                        foreignField: "_id",
+                        as: "owner",
+                        pipeline: [{ $project: { fullName: 1, username: 1, avatar: 1 } }]
+                    }
+                },
+                { $addFields: { owner: { $first: "$owner" } } },
+                { $project: { embedding: 0 } }
+            ]);
+            if (results.length > 0) {
+                mode = "semantic";
+            }
+        } catch (err) {
+            console.error("Atlas $vectorSearch failed, falling back to regex:", err.message);
+        }
+    }
+
+    // Automatic regex fallback if Gemini or $vectorSearch returned nothing
+    if (results.length === 0) {
+        const safeRegex = escapeRegex(normalizedQuery);
+        results = await Video.find({
+            isPublished: true,
+            $or: [
+                { title: { $regex: safeRegex, $options: "i" } },
+                { description: { $regex: safeRegex, $options: "i" } }
+            ]
+        })
+            .populate("owner", "fullName username avatar")
+            .sort({ createdAt: -1 })
+            .limit(parsedLimit)
+            .lean();
+    }
+
+    const payload = { videos: results, mode };
+    await setCache(cacheKey, payload, 60);
+
+    return res.status(200).json(new ApiResponse(200, payload, "Videos searched successfully"));
+});
+
 export {
     publishAVideo,
     getVideoById,
@@ -636,5 +715,6 @@ export {
     deleteAVideo,
     toggleVideoVisibility,
     getPresignedUploadUrl,
-    confirmDirectVideoUpload
+    confirmDirectVideoUpload,
+    semanticSearchVideos
 }
