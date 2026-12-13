@@ -490,12 +490,12 @@ const getWatchHistory = asyncHandler(async (req, res) => {
         {
             $lookup: {
                 from: "videos",
-                localField: "watchHistory",
-                foreignField: "_id",
+                let: { ids: "$watchHistory" },
                 as: "watchHistory",
                 pipeline: [
                     {
-                        $match: { // Show a video only if isPublished: true OR owner === current user.
+                        $match: {
+                            $expr: { $in: ["$_id", "$$ids"] },
                             $or: [
                                 { isPublished: true },
                                 { owner: new mongoose.Types.ObjectId(req.user._id) }
@@ -503,29 +503,28 @@ const getWatchHistory = asyncHandler(async (req, res) => {
                         }
                     },
                     {
+                        $addFields: {
+                            __order: { $indexOfArray: ["$$ids", "$_id"] }
+                        }
+                    },
+                    { $sort: { __order: 1 } },
+                    {
                         $lookup: {
                             from: "users",
                             localField: "owner",
                             foreignField: "_id",
                             as: "owner",
                             pipeline: [
-                                {
-                                    $project: {
-                                        fullName: 1,
-                                        username: 1,
-                                        avatar: 1,
-                                    }
-                                }
+                                { $project: { fullName: 1, username: 1, avatar: 1 } }
                             ]
                         }
                     },
                     {
                         $addFields: {
-                            owner: {
-                                $first: "$owner"
-                            }
+                            owner: { $first: "$owner" }
                         }
-                    }
+                    },
+                    { $project: { __order: 0 } }
                 ]
             }
         }

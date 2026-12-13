@@ -8,15 +8,15 @@ import {
     deletePlaylist,
     updatePlaylist
 } from "../controllers/playlist.controller.js"
-import { verifyJWT } from "../middlewares/auth.middleware.js";
+import { verifyJWT, optionalVerifyJWT } from "../middlewares/auth.middleware.js";
 
 const router = Router();
 
 router.route("/user/:userId")
-    .get(getUserPlaylists);
+    .get(optionalVerifyJWT, getUserPlaylists);
 
 router.route("/:playlistId")
-    .get(getPlaylistById);
+    .get(optionalVerifyJWT, getPlaylistById);
 
 router.use(verifyJWT);
 

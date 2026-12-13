@@ -148,6 +148,13 @@ const getVideoComments = asyncHandler( async(req, res) => {
     if(!isValidObjectId(videoId)){
         throw new ApiError(400, "Video not found")
     }
+    const video = await Video.findById(videoId);
+    if(!video){
+        throw new ApiError(404, "Video not found");
+    }
+    if(!video.isPublished && video.owner?.toString() !== req.user?._id?.toString()){
+        throw new ApiError(403, "Cannot view comments on a private video");
+    }
     const commentsAggregate = Comment.aggregate([
         // 1. Match comments for this video
         {

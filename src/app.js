@@ -18,7 +18,10 @@ const allowedOrigins = (process.env.CORS_ORIGIN || "")
     .filter(Boolean);
 
 app.use(cors({
-    origin: allowedOrigins.length ? allowedOrigins : process.env.CORS_ORIGIN,
+    origin(origin, cb) {
+        if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
+        return cb(new Error("Origin not allowed by CORS"));
+    },
     credentials: true
 }));
 
