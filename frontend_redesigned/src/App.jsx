@@ -3,6 +3,7 @@ import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import Protected from './components/Protected';
 import { Spinner } from './components/ui';
+import { Analytics } from "@vercel/analytics/react"
 
 // Each page is its own chunk, so the first load only downloads what the first screen needs.
 const Home = lazy(() => import('./pages/Home'));
@@ -23,6 +24,7 @@ const Loading = () => <div className="grid min-h-[60dvh] place-items-center text
 
 export default function App() {
   return (
+    <>
     <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="login" element={<Auth mode="login" />} />
@@ -43,5 +45,7 @@ export default function App() {
         </Route>
       </Routes>
     </Suspense>
+    <Analytics />
+    </>
   );
 }
