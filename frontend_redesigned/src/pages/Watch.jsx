@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, ListPlus, Lock, PictureInPicture2, Play, Settings2, Share2, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, ListPlus, Lock, MessageSquare, PictureInPicture2, Play, Settings2, Share2, X } from 'lucide-react';
 import Comments from '../components/Comments';
 import Like from '../components/Like';
 import SubscribeButton from '../components/SubscribeButton';
@@ -11,7 +11,7 @@ import { useAuth } from '../lib/auth';
 import { useGate } from '../lib/gate';
 import { useTitle } from '../lib/hooks';
 import { usePlayer } from '../lib/player';
-import { usePlaylist, useUid, useVideo, useVideoList } from '../lib/queries';
+import { useComments, usePlaylist, useUid, useVideo, useVideoList } from '../lib/queries';
 import { prefs } from '../lib/storage';
 import { useToast } from '../lib/toast';
 import { useUI } from '../lib/uictx';
@@ -31,11 +31,16 @@ export default function Watch() {
   const toast = useToast();
   const slot = useRef(null);
   const [more, setMore] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   const [count, setCount] = useState(null);          // autoplay-next countdown
   const [following, setFollowing] = useState(false);
 
   const q = useVideo(id);
   const v = q.data;
+  const commentsQ = useComments(v?._id);
+  const previewComments = flatPages(commentsQ.data);
+  const totalComments = commentsQ.data?.pages?.[0]?.totalDocs ?? previewComments.length;
+  const topComment = previewComments[0];
   useTitle(v?.title);
 
   // 1. Tell the app the Watch page is open (the mini player hides itself).
@@ -50,7 +55,28 @@ export default function Watch() {
   }, [q.isError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 3. Switching videos: stop the old one right away so two videos never play at once.
-  useEffect(() => { if (p.current && p.current.id !== id) p.media().pause(); setCount(null); setMore(false); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p.current && p.current.id !== id) p.media().pause(); setCount(null); setMore(false); setCommentsOpen(false); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Close mobile comments cleanly when user presses browser/phone Back button.
+  useEffect(() => {
+    if (!commentsOpen) return undefined;
+    const onPop = () => setCommentsOpen(false);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [commentsOpen]);
+
+  const openMobileComments = () => {
+    window.history.pushState({ ttComments: true }, '');
+    setCommentsOpen(true);
+  };
+
+  const closeMobileComments = () => {
+    if (window.history.state?.ttComments) {
+      window.history.back();
+    } else {
+      setCommentsOpen(false);
+    }
+  };
 
   // 4. Load the video into the player once we have its details.
   useEffect(() => {
@@ -152,12 +178,58 @@ export default function Watch() {
                 </button>
               )}
             </div>
+
+            {/* Mobile/tablet YouTube-style collapsible comments teaser (above Up next) */}
+            {!commentsOpen && (
+              <button
+                type="button"
+                onClick={openMobileComments}
+                className="mt-3 flex w-full flex-col gap-2 rounded-2xl bg-raised p-3.5 text-left transition-colors hover:bg-raised/80 xl:hidden"
+                aria-label="Open comments"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[14px] font-bold">
+                    Comments <span className="ml-1 font-medium text-mute">{fmtNum(totalComments)}</span>
+                  </span>
+                  <ChevronRight size={16} className="text-mute" />
+                </div>
+                {topComment ? (
+                  <div className="flex items-center gap-2.5">
+                    <Avatar src={topComment.owner?.avatar} name={topComment.owner?.fullName} size={24} />
+                    <p className="line-clamp-1 text-[13px] text-ink/90">{topComment.content}</p>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-[13px] text-mute">
+                    <MessageSquare size={15} />
+                    <span>Add a comment...</span>
+                  </div>
+                )}
+              </button>
+            )}
           </>
         )}
       </section>
 
+      {/* Mobile/tablet expanded comments panel */}
+      {v && commentsOpen && (
+        <div className="px-4 pb-10 pt-2 md:px-0 xl:hidden">
+          <div className="rounded-2xl border border-line bg-surface p-4">
+            <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
+              <button type="button" onClick={closeMobileComments} className="inline-flex items-center gap-2 text-sm font-bold hover:text-beam" aria-label="Back to recommendations">
+                <ArrowLeft size={18} />
+                <span>Comments <span className="ml-1 font-medium text-mute">{fmtNum(totalComments)}</span></span>
+              </button>
+              <button type="button" onClick={closeMobileComments} className="btn btn-icon h-8 w-8" aria-label="Close comments">
+                <X size={16} />
+              </button>
+            </div>
+            <Comments videoId={v._id} videoOwnerId={v.owner?._id} hideTitle />
+          </div>
+        </div>
+      )}
+
       {/* Up next */}
-      <aside className="px-4 py-6 md:px-0 xl:col-start-2 xl:row-span-3 xl:row-start-1 xl:pt-0" aria-label="Up next">
+      <aside className={`${commentsOpen ? 'hidden xl:block' : ''} px-4 py-6 md:px-0 xl:col-start-2 xl:row-span-3 xl:row-start-1 xl:pt-0`} aria-label="Up next">
         <h2 className="mb-3 font-title text-xl">
           {inList ? <>{playlist.data.name}<span className="ml-2 text-sm font-medium text-mute">{at + 1} of {items.length}</span></> : 'Up next'}
         </h2>
@@ -167,8 +239,8 @@ export default function Watch() {
         </div>
       </aside>
 
-      {/* Comments */}
-      <div className="px-4 pb-10 md:px-0 xl:col-start-1 xl:row-start-3">
+      {/* Desktop Comments */}
+      <div className="hidden px-4 pb-10 md:px-0 xl:col-start-1 xl:row-start-3 xl:block">
         <div className="mt-2 border-t border-line pt-6">{v && <Comments videoId={v._id} videoOwnerId={v.owner?._id} />}</div>
       </div>
     </div>

@@ -61,7 +61,7 @@ function Item({ c, canModerate, onEdit, onDelete }) {
   );
 }
 
-export default function Comments({ videoId, videoOwnerId }) {
+export default function Comments({ videoId, videoOwnerId, hideTitle = false }) {
   const { user } = useAuth();
   const gate = useGate();
   const toast = useToast();
@@ -108,7 +108,7 @@ export default function Comments({ videoId, videoOwnerId }) {
 
   return (
     <section aria-label="Comments">
-      <h2 className="font-title text-xl">{fmtNum(total)} {total === 1 ? 'comment' : 'comments'}</h2>
+      {!hideTitle && <h2 className="font-title text-xl">{fmtNum(total)} {total === 1 ? 'comment' : 'comments'}</h2>}
 
       <div className="mt-4 flex gap-3">
         <Avatar src={user?.avatar} name={user?.fullName || '?'} size={36} />
