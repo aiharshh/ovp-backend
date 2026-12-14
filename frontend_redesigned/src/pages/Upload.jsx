@@ -103,6 +103,7 @@ export default function Upload() {
     const ctl = new AbortController(); abort.current = ctl;
     const description = desc.trim() || title.trim();   // the backend requires a description
     let video;
+    let step = 'Preparing upload';
     try {
       let direct = true; let pv; let pt;
       try {
@@ -115,14 +116,18 @@ export default function Upload() {
       }
 
       if (direct) {
+        step = 'Uploading thumbnail';
         setStage('Uploading thumbnail');
         if (thumb) await putToStorage(pt.uploadUrl, thumb, () => {}, ctl.signal);
+        step = 'Uploading video';
         setStage('Uploading video');
         await putToStorage(pv.uploadUrl, file, (r) => setPct(Math.round(r * 94)), ctl.signal);
+        step = 'Publishing';
         setStage('Publishing'); setPct(96);
         video = await post('/videos/confirm-upload', { title: title.trim(), description, videoUrl: pv.publicUrl, thumbnailUrl: pt?.publicUrl || pv.publicUrl, duration });
       } else {
         if (file.size > 100 * 1024 * 1024) throw new Error('This server can only take videos up to 100 MB right now. Try a smaller file.');
+        step = 'Fallback server upload';
         setStage('Uploading video');
         const fd = new FormData();
         fd.append('title', title.trim()); fd.append('description', description);
@@ -137,7 +142,7 @@ export default function Upload() {
       toast.ok('Your video is live');
       nav(`/watch/${video._id}`);
     } catch (e) {
-      setError(e?.code === 'ERR_CANCELED' ? 'Upload cancelled.' : `${stage ? `[${stage}] ` : ''}${errMsg(e, 'Upload failed. Please try again.')}`);
+      setError(e?.code === 'ERR_CANCELED' ? 'Upload cancelled.' : `[${step}] ${errMsg(e, 'Upload failed. Please try again.')}`);
       setBusy(false);
     }
   };
