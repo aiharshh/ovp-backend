@@ -137,7 +137,7 @@ export default function Upload() {
       toast.ok('Your video is live');
       nav(`/watch/${video._id}`);
     } catch (e) {
-      setError(e?.code === 'ERR_CANCELED' ? 'Upload cancelled.' : errMsg(e, 'Upload failed. Please try again.'));
+      setError(e?.code === 'ERR_CANCELED' ? 'Upload cancelled.' : `${stage ? `[${stage}] ` : ''}${errMsg(e, 'Upload failed. Please try again.')}`);
       setBusy(false);
     }
   };
