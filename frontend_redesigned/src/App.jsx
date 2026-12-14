@@ -3,7 +3,8 @@ import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import Protected from './components/Protected';
 import { Spinner } from './components/ui';
-import { Analytics } from "@vercel/analytics/react"
+import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 
 // Each page is its own chunk, so the first load only downloads what the first screen needs.
 const Home = lazy(() => import('./pages/Home'));
@@ -45,7 +46,7 @@ export default function App() {
         </Route>
       </Routes>
     </Suspense>
-    <Analytics />
+      <Analytics /> <SpeedInsights />
     </>
   );
 }
