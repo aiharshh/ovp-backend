@@ -1,5 +1,5 @@
 [![TwiTube Backend CI](https://github.com/aiharshh/ovp-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/aiharshh/ovp-backend/actions/workflows/ci.yml)
-# 🎬 TwiTube: Distributed Video Streaming, Semantic Search & Social Platform
+# 🎬 TwiTube: Distributed Video Streaming & Social Platform
 
 - **🌐 Live Web App (Vercel):** [https://ovp-backend.vercel.app](https://ovp-backend.vercel.app)
 - **⚡ Live Backend API (Render):** [https://twitube-backend-0o2g.onrender.com/api/v1/healthcheck](https://twitube-backend-0o2g.onrender.com/api/v1/healthcheck)
