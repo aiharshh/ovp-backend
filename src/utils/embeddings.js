@@ -1,6 +1,6 @@
 import axios from "axios";
 
-const GEMINI_EMBEDDING_URL = "https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent";
+const GEMINI_EMBEDDING_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent";
 
 /**
  * Generates a 768-dimension semantic embedding vector via Gemini API.
@@ -17,10 +17,11 @@ const generateEmbedding = async(text) => {
         const { data } = await axios.post(
             `${GEMINI_EMBEDDING_URL}?key=${apiKey}`,
             {
-                model: "models/text-embedding-004",
+                model: "models/gemini-embedding-001",
                 content: {
                     parts: [{ text: text.trim().slice(0,2000)}]
-                }
+                },
+                outputDimensionality: 768
             },
             { timeout: 5000 } 
         );
