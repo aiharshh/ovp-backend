@@ -5,6 +5,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Video } from "../models/video.models.js";
 import { Like } from "../models/like.models.js";
+import { Tweet } from "../models/tweet.models.js";
 
 const addComment = asyncHandler(async (req, res) => {
     const { videoId } = req.params;
@@ -35,26 +36,30 @@ const addComment = asyncHandler(async (req, res) => {
         .json(new ApiResponse(201, comment, "Comment added successfully"));
 });
 
-// const addTweetComment = asyncHandler(async (req, res) => {
-//     const { tweetId } = req.params;
-//     if (!isValidObjectId(tweetId)) {
-//         throw new ApiError(400, "Invalid tweet ID");
-//     }
-//     const { content } = req.body ?? {};
-//     if (typeof content !== "string" || !content.trim()) {
-//         throw new ApiError(400, "Comment content cannot be empty!");
-//     }
+const addTweetComment = asyncHandler(async (req, res) => {
+    const { tweetId } = req.params;
+    if (!isValidObjectId(tweetId)) {
+        throw new ApiError(400, "Invalid tweet ID");
+    }
+    const tweet = await Tweet.findById(tweetId);
+    if(!tweet){
+        throw new ApiError(404, "Tweet not found");
+    }
+    const { content } = req.body ?? {};
+    if (typeof content !== "string" || !content.trim()) {
+        throw new ApiError(400, "Comment content cannot be empty!");
+    }
     
-//     const comment = await Comment.create({
-//         content,
-//         tweet: tweetId,
-//         owner: req.user._id
-//     });
+    const comment = await Comment.create({
+        content: content.trim(),
+        tweet: tweetId,
+        owner: req.user._id
+    });
 
-//     return res
-//         .status(201)
-//         .json(new ApiResponse(201, comment, "Comment added successfully"));
-// });
+    return res
+        .status(201)
+        .json(new ApiResponse(201, comment, "Comment added successfully"));
+});
 
 const updateComment = asyncHandler( async(req, res) => {
     const { commentId } = req.params;
@@ -232,9 +237,64 @@ const getVideoComments = asyncHandler( async(req, res) => {
     )
 })
 
+const getTweetComments = asyncHandler(async (req, res) => {
+    const { tweetId } = req.params;
+    const { page = 1, limit = 10 } = req.query;
+
+    if (!isValidObjectId(tweetId)) {
+        throw new ApiError(400, "Invalid tweet ID");
+    }
+    const tweet = await Tweet.findById(tweetId);
+    if (!tweet) {
+        throw new ApiError(404, "Tweet not found");
+    }
+
+    const commentsAggregate = Comment.aggregate([
+        { $match: { tweet: new mongoose.Types.ObjectId(tweetId) } },
+        {
+            $lookup: {
+                from: "users",
+                localField: "owner",
+                foreignField: "_id",
+                as: "owner",
+                pipeline: [{ $project: { fullName: 1, username: 1, avatar: 1 } }]
+            }
+        },
+        {
+            $lookup: {
+                from: "likes",
+                localField: "_id",
+                foreignField: "comment",
+                as: "likes"
+            }
+        },
+        {
+            $addFields: {
+                owner: { $first: "$owner" },
+                likesCount: { $size: "$likes" },
+                isLiked: req.user?._id
+                    ? { $in: [req.user._id, "$likes.likedBy"] }
+                    : false
+            }
+        },
+        { $project: { likes: 0 } },
+        { $sort: { createdAt: -1 } }
+    ]);
+
+    const options = {
+        page: Math.max(1, parseInt(page, 10) || 1),
+        limit: Math.min(50, Math.max(1, parseInt(limit, 10) || 10))
+    };
+
+    const comments = await Comment.aggregatePaginate(commentsAggregate, options);
+    return res.status(200).json(new ApiResponse(200, comments, "Tweet comments fetched successfully"));
+});
+
 export {
     addComment,
     updateComment,
     deleteComment,
-    getVideoComments
+    getVideoComments,
+    addTweetComment,
+    getTweetComments
 }
