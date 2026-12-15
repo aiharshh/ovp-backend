@@ -118,3 +118,25 @@ Let’s trace **exactly** what happens, second by second, when a user picks a **
 Render only handled **two tiny 200-byte JSON requests** (Step 1 and Step 3), while Amazon's massive servers handled the entire **550 MB video transfer** (Step 2)!
 
 Does that 3-step timeline make the whole thing crystal clear now? 🎯
+
+
+
+## Proud of?
+
+The project I am most proud of is TwiTube, a full-stack video streaming and microblogging platform whose entire 47-endpoint backend, database architecture, and cloud/DevOps pipeline I designed, built, and deployed myself (paired with an AI-assisted React frontend to test and ship the full experience live).
+
+Instead of stopping at basic CRUD, I focused on solving real systems-engineering bottlenecks:
+
+Zero-Buffer Media Uploads: Streaming large videos through a 512 MB Node.js container risks Out-Of-Memory crashes. I engineered direct-to-AWS S3 Presigned URL uploads (300s expiry, 7-MIME allowlist, user-scoped S3 keys, and isTrustedMediaUrl verification) for 0-byte server RAM overhead, alongside a 64 KB chunked fs.createReadStream fallback adapter.
+High-Throughput Redis Layer: Built a 60s TTL Cache-Aside layer (scanStream + non-blocking UNLINK) and a 5-minute view deduplication + 60-second write-behind Video.bulkWrite() worker (SREM 
+→
+→ atomic GETDEL, with DB-failure restore-to-Redis), collapsing view spikes into a single batch database roundtrip.
+AI Semantic Vector Search: Integrated Gemini (gemini-embedding-001, 768-dim vectors) with MongoDB Atlas $vectorSearch (video_vector_index), cached in Redis with automatic ReDoS-safe $regex fallback if the AI API is unavailable.
+Production Hardening: Implemented SHA-256 hashed multi-device refresh tokens, $count sub-pipelines (avoiding MongoDB's 16 MB limit), cursor-paginated feeds, proxy-aware rate limiting (trust proxy), non-root Docker (node:22-alpine), and GitHub Actions CI (13/13 Vitest/Supertest tests).
+
+Show & Tell:
+
+Live App: https://ovp-backend.vercel.app
+Live API: https://twitube-backend-0o2g.onrender.com/api/v1/healthcheck
+GitHub: https://github.com/aiharshh/ovp-backend
+DB Schema Diagram: https://app.eraser.io/workspace/Upkenpd5YgWwxvIfculx?origin=share
