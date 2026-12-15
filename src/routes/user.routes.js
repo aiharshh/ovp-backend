@@ -49,5 +49,7 @@ router.route("/history")
     .get(verifyJWT, getWatchHistory)
     .delete(verifyJWT, clearWatchHistory)
 
+router.route("/history/:videoId")
+    .delete(verifyJWT, removeVideoFromWatchHistory);
 
 export default router

@@ -4,7 +4,7 @@ import { User } from '../models/user.models.js'
 import { uploadFile, deleteFile } from '../utils/storage.js'
 import { ApiResponse } from '../utils/ApiResponse.js'
 import jwt from "jsonwebtoken";
-import mongoose from 'mongoose';
+import mongoose, { isValidObjectId } from 'mongoose';
 import fs from "fs";
 import crypto from "crypto";
 
@@ -538,7 +538,7 @@ const getWatchHistory = asyncHandler(async (req, res) => {
 })
 
 const clearWatchHistory = asyncHandler( async(req, res) => {
-    await User.findByIdAndUpdate(req,user?._id,{
+    await User.findByIdAndUpdate(req.user?._id,{
         $set: { watchHistory: []}
     })
 
@@ -554,7 +554,22 @@ const clearWatchHistory = asyncHandler( async(req, res) => {
 })
 
 const removeVideoFromWatchHistory = asyncHandler( async(req, res) => {
+    const { videoId } = req.params;
+    if(!mongoose.isValidObjectId(videoId)){
+        throw new ApiError(400, "Invalid video Id")
+    }
     
+    await User.findByIdAndUpdate(req.user?._id, {
+        $pull: {
+            watchHistory: new mongoose.Types.ObjectId(videoId)
+        }
+    });
+    
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(200, {}, "Video removed from watch history successfully")
+        )
 })
 export {
     registerUser,
