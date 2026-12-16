@@ -555,7 +555,7 @@ const clearWatchHistory = asyncHandler( async(req, res) => {
 
 const removeVideoFromWatchHistory = asyncHandler( async(req, res) => {
     const { videoId } = req.params;
-    if(!mongoose.isValidObjectId(videoId)){
+    if(!isValidObjectId(videoId)){
         throw new ApiError(400, "Invalid video Id")
     }
     

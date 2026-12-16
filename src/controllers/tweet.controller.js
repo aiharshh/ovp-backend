@@ -91,7 +91,10 @@ const getUserTweets = asyncHandler(async(req, res)=> {
                 },
                 likesCount: {
                     $size: "$likes"
-                }
+                },
+                isLiked: req.user?._id
+                    ? { $in: [req.user._id, "$likes.likedBy"] }
+                    : false
             }
         },
         {

@@ -40,6 +40,10 @@ const videoSchema = new mongoose.Schema({
     }
 }, {timestamps: true})
 
+videoSchema.index({ isPublished: 1, createdAt: -1 });
+videoSchema.index({ owner: 1, isPublished: 1, createdAt: -1 });
+videoSchema.index({ isPublished: 1, views: -1 });
+
 videoSchema.plugin(mongooseAggregatePaginate)
 //Indexing things so that we get results fetched in O(logN) and not O(n)
 // Tokenizes words for fast keyword search.

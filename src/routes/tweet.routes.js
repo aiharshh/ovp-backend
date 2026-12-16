@@ -5,13 +5,13 @@ import {
     getUserTweets,
     updateTweet
 } from "../controllers/tweet.controller.js"
-import { verifyJWT } from "../middlewares/auth.middleware.js"
+import { optionalVerifyJWT, verifyJWT } from "../middlewares/auth.middleware.js"
 
 
 const router = Router();
 
 router.route("/user/:userId")
-    .get(getUserTweets) // anyone can see
+    .get(optionalVerifyJWT, getUserTweets) // anyone can see
 
 router.use(verifyJWT);
 
