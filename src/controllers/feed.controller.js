@@ -3,12 +3,13 @@ import { ApiResponse } from "../utils/ApiResponse.js";
 import { Subscription } from "../models/subscription.models.js";
 import { Video } from "../models/video.models.js";
 import { Tweet } from "../models/tweet.models.js"
+import { Like } from "../models/like.models.js"
 
 // MongoDB lives inside video collection ans tweet lives inside tweet collection, 
 // We can't run a simple .find() across two different collections at once
 // so buildUnifiedFeed fetches from both collections and merges them into one chronological timeline
 
-const buildUnifiedFeed = async ({ ownerFilter = {}, page = 1, limit = 10, cursor}) => {
+const buildUnifiedFeed = async ({ ownerFilter = {}, page = 1, limit = 10, cursor, userId=null}) => {
     const parsedCursor = cursor ? new Date(cursor) : null;
     const useCursor = parsedCursor && !Number.isNaN(parsedCursor.getTime());
     // is someone sends cursor=abc it becomes false & falls back to page, if cursor=2026-12-12T10:00:00.000Z into a JavaScript Date.
@@ -52,6 +53,39 @@ const buildUnifiedFeed = async ({ ownerFilter = {}, page = 1, limit = 10, cursor
 
     const startIndex = useCursor ? 0 : (page - 1) * limit;
     const paginatedFeed = mergedFeed.slice(startIndex, startIndex + limit);
+    // Lines 57–58: Split the 10 items on this page into videoIds and tweetIds.
+    const videoIds = paginatedFeed.filter((x) => x.type === "video").map((x) => x._id);
+    const tweetIds = paginatedFeed.filter((x) => x.type === "tweet").map((x) => x._id);
+    // Lines 60–76 (Promise.all): Run 3 fast DB queries in parallel only for those 10 IDs: Count likes per video (videoCounts) // Count likes per tweet(tweetCounts) // If logged in (userId), check which of those 10 items this user liked(userLikes).
+    const [videoCounts, tweetCounts, userLikes] = await Promise.all([
+        videoIds.length
+            ? Like.aggregate([{ $match: { video: { $in: videoIds } } }, { $group: { _id: "$video", count: { $sum: 1 } } }])
+            : [],
+        tweetIds.length
+            ? Like.aggregate([{ $match: { tweet: { $in: tweetIds } } }, { $group: { _id: "$tweet", count: { $sum: 1 } } }])
+            : [],
+        userId && (videoIds.length || tweetIds.length)
+            ? Like.find({
+                likedBy: userId,
+                $or: [
+                    ...(videoIds.length ? [{ video: { $in: videoIds } }] : []),
+                    ...(tweetIds.length ? [{ tweet: { $in: tweetIds } }] : [])
+                ]
+            }).select("video tweet").lean()
+            : []
+    ]);
+    // Lines 78–81 (Map & Set): Put counts in a Map (id -> count) and your liked IDs in a Set for instant O(1) lookups.
+    const vCountMap = new Map(videoCounts.map((c) => [c._id.toString(), c.count]));
+    const tCountMap = new Map(tweetCounts.map((c) => [c._id.toString(), c.count]));
+    const likedVideosSet = new Set(userLikes.filter((l) => l.video).map((l) => l.video.toString()));
+    const likedTweetsSet = new Set(userLikes.filter((l) => l.tweet).map((l) => l.tweet.toString()));
+    // Lines 83–88: Copy each item and attach { likesCount, isLiked } !
+    const enrichedFeed = paginatedFeed.map((item) => {
+        const idStr = item._id.toString();
+        return item.type === "video"
+            ? { ...item, likesCount: vCountMap.get(idStr) || 0, isLiked: likedVideosSet.has(idStr) }
+            : { ...item, likesCount: tCountMap.get(idStr) || 0, isLiked: likedTweetsSet.has(idStr) };
+    });
 
     const hasNextPage = mergedFeed.length > startIndex + limit;
     const nextCursor = hasNextPage && paginatedFeed.length > 0
@@ -59,7 +93,7 @@ const buildUnifiedFeed = async ({ ownerFilter = {}, page = 1, limit = 10, cursor
         : null;
 
     return{
-        feed: paginatedFeed,
+        feed: enrichedFeed,
         page: useCursor ? null : page,
         limit,
         hasNextPage,
@@ -87,7 +121,7 @@ const getFollowingFeed = asyncHandler( async(req, res) => {
                         page,
                         limit,
                         hasNextPage: false,
-                        nextCursor: null
+                        nextCursor: null,
                     },
                     "Follow creators to see their posts in your feed"
                 )
@@ -102,7 +136,8 @@ const getFollowingFeed = asyncHandler( async(req, res) => {
         },
         page,
         limit,
-        cursor
+        cursor,
+        userId: req.user?._id
     })
     return res
         .status(200)
@@ -125,7 +160,8 @@ const getExploreFeed = asyncHandler( async(req, res) => {
         ownerFilter: {},
         page,
         limit,
-        cursor
+        cursor,
+        userId: req.user?._id
     });
 
     return res
