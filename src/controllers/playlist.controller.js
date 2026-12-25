@@ -13,16 +13,14 @@ const createPlayList = asyncHandler( async(req, res) => {
     
     const { name, description } = req.body ?? {};
 
-    if(typeof name !== "string" || typeof description !== "string" 
-        || !name.trim() || !description.trim()){
-        throw new ApiError(400, "Name and Description required")
+    if(typeof name !== "string" || !name.trim()){
+        throw new ApiError(400, "Playlist name is required")
     }
 
     const playlist = await Playlist.create({
         name: name.trim(),
-        description: description.trim(),
+        description: typeof description === "string" ? description.trim() : "",
         owner: req.user?._id,
-
     })
 
     return res
@@ -112,9 +110,6 @@ const getUserPlaylists = asyncHandler( async(req, res) => {
         )
     )
 })
-
-// getPlaylistById, addVideoToPlaylist, removeVideoFromPlaylist,
-// deletePlaylist, updatePlaylist
 
 const getPlaylistById = asyncHandler( async(req, res) => {
 
@@ -272,7 +267,7 @@ const updatePlaylist = asyncHandler( async(req, res) => {
         throw new ApiError(400, "Playlist id not found");
     }
     const { name, description } = req.body ?? {};
-    if( typeof name !== "string" || typeof description !== "string" || !name?.trim() || !description?.trim()){
+    if( typeof name !== "string" || !name?.trim()){
         throw new ApiError(400, "Field cannot be empty")
     }
     const playlist = await Playlist.findById(playlistId);
@@ -289,7 +284,7 @@ const updatePlaylist = asyncHandler( async(req, res) => {
         {
             $set: {
                 name: name.trim(),
-                description: description.trim()
+                description: typeof description === "string" ? description.trim() : playlist.description
             }
         },
         { new: true }
