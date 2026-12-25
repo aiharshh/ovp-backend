@@ -6,7 +6,13 @@ import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { deleteFile, uploadFile } from "../utils/storage.js";
 import { setCache, getCache, invalidateCachePattern, bufferVideoView } from "../utils/redis.js";
-import { generatePresignedUploadUrl, checkS3ObjectExists, initiateMultipartUpload, getMultipartPartUrl } from "../utils/s3.js";
+import { generatePresignedUploadUrl, 
+    checkS3ObjectExists, 
+    initiateMultipartUpload, 
+    getMultipartPartUrl, 
+    completeMultipartUpload, 
+    abortMultipartUpload 
+} from "../utils/s3.js";
 import { Comment } from "../models/comment.models.js"
 import { Like } from "../models/like.models.js"
 import { Playlist } from "../models/playlist.models.js";
