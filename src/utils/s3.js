@@ -1,4 +1,13 @@
-import { S3Client, PutObjectCommand, DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
+import { 
+    S3Client, 
+    PutObjectCommand, 
+    DeleteObjectCommand, 
+    HeadObjectCommand,
+    CreateMultipartUploadCommand,
+    UploadPartCommand,
+    CompleteMultipartUploadCommand,
+    AbortMultipartUploadCommand
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import fs from "fs";
 import path from "path";
@@ -127,12 +136,85 @@ const generatePresignedUploadUrl = async (fileName, fileType, folder = "twitube"
         return null;
     }
 }
+// In initiate - AWS s3 creataes a multipart sessino and hands back an UploadId (Session ticket
+// for stitching chunks later) + fileKey + publicUrl
+const initiateMultipartUpload = async (fileName, fileType, folder = "twitube") => {
+    try {
+        const fileKey = `${folder}/${Date.now()}-${path.basename(fileName)}`;
+        const command = new CreateMultipartUploadCommand({
+            Bucket: process.env.AWS_BUCKET_NAME,
+            Key: fileKey,
+            ContentType: fileType
+        });
+        const { UploadId } = await s3Client.send(command);
+        const publicUrl = process.env.AWS_CLOUDFRONT_DOMAIN
+            ? `https://${process.env.AWS_CLOUDFRONT_DOMAIN}/${fileKey}`
+            : `https://${process.env.AWS_BUCKET_NAME}.s3.${process.env.AWS_REGION || "ap-south-1"}.amazonaws.com/${fileKey}`;
+
+        return { uploadId: UploadId, fileKey, publicUrl };
+    } catch (error) {
+        console.error("Initiate Multipart Error:", error);
+        return null;
+    }
+};
+// Sign 1 Chunk: Signs UploadPartCommand for one specific partNumber (1,2,3,...)
+// for 900s (15m). The browser PUTs that 5MB chunk straight to S3 and S3 returns an ETag(Receipt for that chunk)
+const getMultipartPartUrl = async( fileKey, uploadId, partNumber) => {
+    try{
+        const command = new UploadPartCommand({
+            Bucket: process.env.AWS_BUCKET_NAME,
+            Key: fileKey,
+            UploadId: uploadId,
+            PartNumber: partNumber
+        });
+        return await getSignedUrl(s3Client, command, { expiresIn: 900});
+    } catch(error){
+        console.error("Presign Part Error");
+        return null;
+    }
+}
+// (Stitch Chunks Together) - Sorts parts by PartNumber (1,2,3,...) - S3 requires ascending order!
+// and sends CompleteMultiPartUploadCommand. S3 merges all chunks into one final video file inside AWS
+const completeMultipartUpload = async (fileKey, uploadId, parts) => {
+    try {
+        const sortedParts = [...parts].sort((a, b) => a.PartNumber - b.PartNumber);
+        const command = new CompleteMultipartUploadCommand({
+            Bucket: process.env.AWS_BUCKET_NAME,
+            Key: fileKey,
+            UploadId: uploadId,
+            MultipartUpload: { Parts: sortedParts }
+        });
+        return await s3Client.send(command);
+    } catch (error) {
+        console.error("Complete Multipart Error:", error);
+        return null;
+    }
+};
+// If user cancels, AbortMultipartUploadCommand tells S3 to delete all partial chunks so 
+// you aren't billed for orphaned fragments.
+const abortMultipartUpload = async (fileKey, uploadId) => {
+    try {
+        const command = new AbortMultipartUploadCommand({
+            Bucket: process.env.AWS_BUCKET_NAME,
+            Key: fileKey,
+            UploadId: uploadId
+        });
+        return await s3Client.send(command);
+    } catch (error) {
+        console.error("Abort Multipart Error:", error);
+        return null;
+    }
+};
 
 export {
     uploadOnS3,
     deleteFromS3, 
     generatePresignedUploadUrl,
-    checkS3ObjectExists
+    checkS3ObjectExists,
+    initiateMultipartUpload,
+    getMultipartPartUrl,
+    completeMultipartUpload,
+    abortMultipartUpload
 }
 
 // When a real browser sends a PUT request straight to S3, remember to add a quick CORS rule in your AWS S3 Console ➔ twitube - media - harsh ➔ Permissions ➔ CORS allowing PUT and GET from your frontend domain(we can set that up in 30 seconds whenever you're ready!).
