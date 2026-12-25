@@ -81,8 +81,8 @@ const registerUser = asyncHandler(async (req, res) => {
         if(!EMAIL_REGEX.test(normalizedEmail)){
             throw new ApiError(400, "Invalid email format");
         }
-        if(password.length < 6) {
-            throw new ApiError(400, "Password must be at least 6 characters long");
+        if(password.length < 8) {
+            throw new ApiError(400, "Password must be at least 8 characters long");
         }
         // check if user exists
         const existedUser = await User.findOne({

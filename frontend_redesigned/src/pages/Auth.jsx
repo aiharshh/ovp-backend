@@ -27,7 +27,7 @@ export default function Auth({ mode }) {
     setErr('');
     if (!isLogin) {
       if (!/^[a-z0-9_.]{3,20}$/i.test(f.username.trim())) { setErr('Username: 3 to 20 letters, numbers, dots or underscores.'); return; }
-      if (f.password.length < 6) { setErr('Password needs at least 6 characters.'); return; }
+      if (f.password.length < 8) { setErr('Password needs at least 8 characters.'); return; }
     }
     setBusy(true);
     try {
