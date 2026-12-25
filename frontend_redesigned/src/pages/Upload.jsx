@@ -91,11 +91,85 @@ export default function Upload() {
 
   const reset = () => { setFile(null); setUrl(''); setThumbnail(null); setDuration(0); setTitle(''); setDesc(''); setError(''); probe.current = null; };
 
-  const putToStorage = (uploadUrl, blob, onProgress, signal) =>
+  const putToStorage = (uploadUrl, blob, onProgress, signal, contentType) =>
     // Plain axios on purpose: S3 must NOT receive our Authorization header.
-    axios.put(uploadUrl, blob, { headers: { 'Content-Type': blob.type }, onUploadProgress: (e) => e.total && onProgress(e.loaded / e.total), signal, timeout: 0 });
+    axios.put(uploadUrl, blob, {
+      headers: { 'Content-Type': contentType || blob.type },
+      onUploadProgress: (e) => e.total && onProgress?.(e.loaded / e.total),
+      signal,
+      timeout: 0,
+    });
 
   const presign = (f, folder) => post('/videos/presigned-url', { fileName: f.name, fileType: f.type, folder });
+
+  // S3 Multipart upload for files >= 10 MB (5 MB min part size required by S3)
+  const uploadMultipart = async (f, onProgress, signal, onSession) => {
+    const CHUNK_SIZE = 5 * 1024 * 1024;
+    const totalParts = Math.ceil(f.size / CHUNK_SIZE);
+    const { uploadId, fileKey, publicUrl } = await post('/videos/multipart/start', {
+      fileName: f.name,
+      fileType: f.type,
+      folder: 'videos',
+    });
+    onSession({ fileKey, uploadId });
+
+    const partProgress = new Array(totalParts).fill(0);
+    const updateTotal = () => {
+      const doneBytes = partProgress.reduce((acc, frac, idx) => {
+        const start = idx * CHUNK_SIZE;
+        const size = Math.min(CHUNK_SIZE, f.size - start);
+        return acc + frac * size;
+      }, 0);
+      onProgress(doneBytes / f.size);
+    };
+
+    const parts = new Array(totalParts);
+    let nextIdx = 0;
+
+    const uploadOnePart = async (idx) => {
+      const partNumber = idx + 1;
+      const start = idx * CHUNK_SIZE;
+      const chunk = f.slice(start, Math.min(start + CHUNK_SIZE, f.size));
+      let lastErr;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        if (signal?.aborted) throw Object.assign(new Error('Cancelled'), { code: 'ERR_CANCELED' });
+        try {
+          const { uploadUrl } = await post('/videos/multipart/part-url', { fileKey, uploadId, partNumber });
+          const res = await putToStorage(
+            uploadUrl,
+            chunk,
+            (r) => { partProgress[idx] = r; updateTotal(); },
+            signal,
+            f.type,
+          );
+          const etag = res.headers?.etag || res.headers?.ETag;
+          if (!etag) throw new Error('Missing ETag from storage');
+          partProgress[idx] = 1;
+          updateTotal();
+          parts[idx] = { PartNumber: partNumber, ETag: etag };
+          return;
+        } catch (err) {
+          if (err?.code === 'ERR_CANCELED') throw err;
+          lastErr = err;
+          partProgress[idx] = 0;
+          updateTotal();
+          if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 1000));
+        }
+      }
+      throw lastErr;
+    };
+
+    const workers = Array.from({ length: Math.min(3, totalParts) }, async () => {
+      while (nextIdx < totalParts) {
+        const idx = nextIdx++;
+        await uploadOnePart(idx);
+      }
+    });
+    await Promise.all(workers);
+    await post('/videos/multipart/complete', { fileKey, uploadId, parts });
+    onSession(null);
+    return publicUrl;
+  };
 
   const publish = async () => {
     if (!file || !title.trim()) return;
@@ -104,11 +178,16 @@ export default function Upload() {
     const description = desc.trim() || title.trim();   // the backend requires a description
     let video;
     let step = 'Preparing upload';
+    let multipartSession = null;
     try {
+      const useMultipart = file.size >= 10 * 1024 * 1024;
       let direct = true; let pv; let pt;
       try {
         setStage('Preparing upload');
-        [pv, pt] = await Promise.all([presign(file, 'videos'), thumb ? presign(thumb, 'thumbnails') : null]);
+        [pv, pt] = await Promise.all([
+          useMultipart ? null : presign(file, 'videos'),
+          thumb ? presign(thumb, 'thumbnails') : null,
+        ]);
       } catch (e) {
         const s = e.response?.status;
         if (s && s < 500) throw e;       // a real "no" from the server (login, bad file type): do not retry another way
@@ -121,10 +200,19 @@ export default function Upload() {
         if (thumb) await putToStorage(pt.uploadUrl, thumb, () => {}, ctl.signal);
         step = 'Uploading video';
         setStage('Uploading video');
-        await putToStorage(pv.uploadUrl, file, (r) => setPct(Math.round(r * 94)), ctl.signal);
+        const videoPublicUrl = useMultipart
+          ? await uploadMultipart(file, (r) => setPct(Math.round(r * 94)), ctl.signal, (s) => { multipartSession = s; })
+          : (await putToStorage(pv.uploadUrl, file, (r) => setPct(Math.round(r * 94)), ctl.signal), pv.publicUrl);
         step = 'Publishing';
         setStage('Publishing'); setPct(96);
-        video = await post('/videos/confirm-upload', { title: title.trim(), description, videoUrl: pv.publicUrl, thumbnailUrl: pt?.publicUrl || pv.publicUrl, duration });
+        video = await post('/videos/confirm-upload', {
+          title: title.trim(),
+          description,
+          videoUrl: videoPublicUrl,
+          thumbnailUrl: pt?.publicUrl || videoPublicUrl,
+          duration,
+          isPublished: isPublic,
+        });
       } else {
         if (file.size > 100 * 1024 * 1024) throw new Error('This server can only take videos up to 100 MB right now. Try a smaller file.');
         step = 'Fallback server upload';
@@ -134,14 +222,17 @@ export default function Upload() {
         fd.append('videoFile', file); if (thumb) fd.append('thumbnail', thumb);
         const r = await api.post('/videos', fd, { timeout: 0, signal: ctl.signal, onUploadProgress: (e) => e.total && setPct(Math.round((e.loaded / e.total) * 95)) });
         video = r.data.data;
+        if (!isPublic) { try { await patch(`/videos/toggle/publish/${video._id}`); } catch { toast.error('Uploaded, but could not make it private. Change it in Studio.'); } }
       }
 
-      if (!isPublic) { try { await patch(`/videos/toggle/publish/${video._id}`); } catch { /* it stays public; the toast below tells the user */ toast.error('Uploaded, but could not make it private. Change it in Studio.'); } }
       setPct(100); setStage('Done');
       ['videos', 'feed', 'studio', 'stats'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       toast.ok('Your video is live');
       nav(`/watch/${video._id}`);
     } catch (e) {
+      if (multipartSession) {
+        post('/videos/multipart/abort', multipartSession).catch(() => {});
+      }
       setError(e?.code === 'ERR_CANCELED' ? 'Upload cancelled.' : `[${step}] ${errMsg(e, 'Upload failed. Please try again.')}`);
       setBusy(false);
     }
