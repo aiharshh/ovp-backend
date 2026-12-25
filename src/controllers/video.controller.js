@@ -592,7 +592,7 @@ const getPresignedUploadUrl = asyncHandler( async(req, res) => {
 })
 
 const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
-    const { title, description, videoUrl, thumbnailUrl, duration} = req.body ?? {};
+    const { title, description, videoUrl, thumbnailUrl, duration, isPublished } = req.body ?? {};
     if( typeof title !== "string" || !title.trim() ||
         typeof description !== "string" || !description.trim()){
             throw new ApiError(400, "Title or Description can't be blank")
@@ -618,7 +618,7 @@ const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
         thumbnail: thumbnailUrl,
         duration: safeDuration || 0,
         owner: req.user?._id,
-        isPublished: true,
+        isPublished: typeof isPublished === "boolean" ? isPublished : true,
         ...(embedding ? { embedding } : {})
     })
 
