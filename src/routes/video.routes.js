@@ -9,7 +9,11 @@ import {
     toggleVideoVisibility,
     getPresignedUploadUrl,
     confirmDirectVideoUpload,
-    semanticSearchVideos
+    semanticSearchVideos,
+    startMultipartUpload, 
+    getMultipartChunkUrl, 
+    finishMultipartUpload,
+    cancelMultipartUpload
 } from "../controllers/video.controller.js";
 
 import { upload } from "../middlewares/multer.middleware.js";
@@ -37,5 +41,10 @@ router
 router.route("/toggle/publish/:videoId").patch(verifyJWT, toggleVideoVisibility);
 router.route("/presigned-url").post(verifyJWT, getPresignedUploadUrl);
 router.route("/confirm-upload").post(verifyJWT, confirmDirectVideoUpload);
+
+router.route("/multipart/start").post(verifyJWT, startMultipartUpload);
+router.route("/multipart/part-url").post(verifyJWT, getMultipartChunkUrl);
+router.route("/multipart/complete").post(verifyJWT, finishMultipartUpload);
+router.route("/multipart/abort").post(verifyJWT, cancelMultipartUpload);
 
 export default router;

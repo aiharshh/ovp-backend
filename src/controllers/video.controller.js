@@ -6,7 +6,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { deleteFile, uploadFile } from "../utils/storage.js";
 import { setCache, getCache, invalidateCachePattern, bufferVideoView } from "../utils/redis.js";
-import { generatePresignedUploadUrl, checkS3ObjectExists } from "../utils/s3.js";
+import { generatePresignedUploadUrl, checkS3ObjectExists, initiateMultipartUpload, getMultipartPartUrl } from "../utils/s3.js";
 import { Comment } from "../models/comment.models.js"
 import { Like } from "../models/like.models.js"
 import { Playlist } from "../models/playlist.models.js";
@@ -720,6 +720,93 @@ const semanticSearchVideos = asyncHandler( async(req, res) => {
     return res.status(200).json(new ApiResponse(200, payload, "Videos searched successfully"));
 });
 
+const startMultipartUpload = asyncHandler( async(req, res) => {
+    const { fileName, fileType, folder} = req.body ?? {};
+    if (typeof fileName !== "string" || !fileName.trim() || typeof fileType !== "string" || !fileType) {
+        throw new ApiError(400, "FileName or FileType is invalid");
+    }
+    const ALLOWED_MIME_TYPES = [
+        "video/mp4", "video/quicktime", "video/webm", "video/x-matroska",
+        "image/jpeg", "image/png", "image/webp"
+    ];
+    if (!ALLOWED_MIME_TYPES.includes(fileType)) {
+        throw new ApiError(400, "Unsupported file format.");
+    }
+    const safeFolder = ALLOWED_UPLOAD_FOLDERS.has(folder) ? folder : "videos";
+    const scopedFolder = `${safeFolder}/${req.user._id}`;
+
+    const data = await initiateMultipartUpload(fileName, fileType, scopedFolder);
+    if(!data){
+        throw new ApiError(500, "Failed to Initiate multipart upload")
+    }
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(200, data, "Multipart upload initiated"
+            )
+        )
+})
+
+const getMultipartChunkUrl = asyncHandler(async (req, res) => {
+    const { fileKey, uploadId, partNumber } = req.body ?? {};
+    const partNum = Number(partNumber);
+    if (
+        typeof fileKey !== "string" ||
+        !fileKey.includes(`/${req.user._id}/`) ||
+        typeof uploadId !== "string" ||
+        !uploadId ||
+        !Number.isInteger(partNum) ||
+        partNum < 1 ||
+        partNum > 10000
+    ) {
+        throw new ApiError(400, "Invalid multipart chunk request");
+    }
+    const uploadUrl = await getMultipartPartUrl(fileKey, uploadId, partNum);
+    if (!uploadUrl) {
+        throw new ApiError(500, "Failed to sign part URL");
+    }
+    return res
+        .status(200)
+        .json(
+            new ApiResponse(
+                200,
+                { uploadUrl },
+                "Part URL generated")
+            );
+})
+
+const finishMultipartUpload = asyncHandler(async (req, res) => {
+    const { fileKey, uploadId, parts } = req.body ?? {};
+    if (
+        typeof fileKey !== "string" ||
+        !fileKey.includes(`/${req.user._id}/`) ||
+        typeof uploadId !== "string" ||
+        !uploadId ||
+        !Array.isArray(parts) ||
+        parts.length === 0
+    ) {
+        throw new ApiError(400, "Invalid multipart completion payload");
+    }
+    const result = await completeMultipartUpload(fileKey, uploadId, parts);
+    if (!result) throw new ApiError(500, "Failed to complete multipart upload");
+
+    return res.status(200).json(new ApiResponse(200, { fileKey }, "Multipart upload completed"));
+});
+
+const cancelMultipartUpload = asyncHandler(async (req, res) => {
+    const { fileKey, uploadId } = req.body ?? {};
+    if (
+        typeof fileKey !== "string" ||
+        !fileKey.includes(`/${req.user._id}/`) ||
+        typeof uploadId !== "string" ||
+        !uploadId
+    ) {
+        throw new ApiError(400, "Invalid abort multipart request");
+    }
+    await abortMultipartUpload(fileKey, uploadId);
+    return res.status(200).json(new ApiResponse(200, {}, "Multipart upload aborted"));
+});
+
 export {
     publishAVideo,
     getVideoById,
@@ -729,5 +816,9 @@ export {
     toggleVideoVisibility,
     getPresignedUploadUrl,
     confirmDirectVideoUpload,
-    semanticSearchVideos
+    semanticSearchVideos,
+    startMultipartUpload,
+    getMultipartChunkUrl,
+    finishMultipartUpload,
+    cancelMultipartUpload
 }
