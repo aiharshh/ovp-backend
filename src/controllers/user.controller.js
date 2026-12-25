@@ -277,8 +277,8 @@ const changeCurrentPassword = asyncHandler(async (req, res) => {
     if(typeof oldPassword !== "string" || !oldPassword.trim() || typeof newPassword !== "string" || !newPassword.trim()){
         throw new ApiError(400, "Old and New Password are required ")
     }
-    if (newPassword.length < 6) {
-        throw new ApiError(400, "New password must be at least 6 characters long");
+    if (newPassword.length < 8) {
+        throw new ApiError(400, "New password must be at least 8 characters long");
     }
 
     const user = await User.findById(req.user?._id);

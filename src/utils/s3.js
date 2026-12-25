@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, DeleteObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import fs from "fs";
 import path from "path";
@@ -12,6 +12,21 @@ const s3Client = new S3Client({
         secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY || ""
     }
 });
+
+const checkS3ObjectExists = async (fileUrl) => {
+    try{
+        if(!fileUrl) return false;
+        const key = decodeURIComponent(new URL(fileUrl).pathname.slice(1));
+        await s3Client.send(new HeadObjectCommand({
+            Bucket: process.env.AWS_BUCKET_NAME,
+            Key: key
+        }));
+        return true;
+    }
+    catch{
+        return false;
+    }
+};
 
 const uploadOnS3 = async (localFilePath, folder = "media") => {
     try{
@@ -116,7 +131,8 @@ const generatePresignedUploadUrl = async (fileName, fileType, folder = "twitube"
 export {
     uploadOnS3,
     deleteFromS3, 
-    generatePresignedUploadUrl
+    generatePresignedUploadUrl,
+    checkS3ObjectExists
 }
 
 // When a real browser sends a PUT request straight to S3, remember to add a quick CORS rule in your AWS S3 Console ➔ twitube - media - harsh ➔ Permissions ➔ CORS allowing PUT and GET from your frontend domain(we can set that up in 30 seconds whenever you're ready!).

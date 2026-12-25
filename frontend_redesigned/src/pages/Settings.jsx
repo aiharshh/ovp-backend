@@ -56,7 +56,7 @@ export default function Settings() {
 
   const changePw = async (e) => {
     e.preventDefault();
-    if (next.length < 6) { toast.error('Use at least 6 characters.'); return; }
+    if (next.length < 8) { toast.error('Use at least 8 characters.'); return; }
     setPwBusy(true);
     try { await post('/users/change-password', { oldPassword: cur, newPassword: next }); toast.ok('Password changed'); setCur(''); setNext(''); }
     catch (err) { toast.error(errMsg(err)); } finally { setPwBusy(false); }

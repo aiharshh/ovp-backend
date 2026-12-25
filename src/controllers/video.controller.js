@@ -6,7 +6,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js"
 import { deleteFile, uploadFile } from "../utils/storage.js";
 import { setCache, getCache, invalidateCachePattern, bufferVideoView } from "../utils/redis.js";
-import { generatePresignedUploadUrl } from "../utils/s3.js";
+import { generatePresignedUploadUrl, checkS3ObjectExists } from "../utils/s3.js";
 import { Comment } from "../models/comment.models.js"
 import { Like } from "../models/like.models.js"
 import { Playlist } from "../models/playlist.models.js";
@@ -606,6 +606,19 @@ const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
     ) {
         throw new ApiError(400, "Invalid or untrusted media URL");
     }
+
+    // if(!checkS3ObjectExists(videoUrl) || !checkS3ObjectExists(thumbnailUrl)){
+    //     throw new ApiError(400, "Uploaded media not found in storage!")
+    // }
+
+    const [ videoExists, thumbnailExists] = await Promise.all([
+        checkS3ObjectExists(videoUrl),
+        checkS3ObjectExists(thumbnailUrl)
+    ]);
+    if(!videoExists || !thumbnailExists){
+        throw new ApiError(400, "Uploaded media not found in storage!")
+    }
+
     const parsedDuration = Number(duration);
     const safeDuration = Number.isFinite(parsedDuration) && parsedDuration >= 0 ? parsedDuration : 0;
 
