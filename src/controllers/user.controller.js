@@ -7,6 +7,9 @@ import jwt from "jsonwebtoken";
 import mongoose, { isValidObjectId } from 'mongoose';
 import fs from "fs";
 import crypto from "crypto";
+import { OAuth2Client } from "google-auth-library";
+
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
@@ -195,6 +198,86 @@ const loginUser = asyncHandler(async (req, res) => {
                 "User logged in successfully"
             )
         )
+})
+
+const googleLogin = asyncHandler( async(req, res) => {
+    const { credential } = req.body ?? {};
+    // credential is a JWT signed by google's private key in user's browser
+    if(!credential || typeof credential !== "string"){
+        throw new ApiError(400, "Google credential is required")
+    }
+    if(!process.env.GOOGLE_CLIENT_ID){
+        throw new ApiError(500, "Google OAuth is not configured")
+    }
+    let payload;
+    try{
+        // was this token actually signed by google
+        // expiry is he token still fresh (not expired)
+        // audience - was this token issues epecifically for your twitube GOOGLE_CLIENT_ID and not stolen from another app
+        const ticket = await googleClient.verifyIdToken({
+            idToken: credential,
+            audience: process.env.GOOGLE_CLIENT_ID,
+        });
+        payload = ticket.getPayload();
+    } catch{
+        throw new ApiError(401, "Invalid or expired Google Token");
+    }
+
+    if(!payload?.email || !payload.email_verified){
+        // Security gate: ensures Google confirmed the user actually owns that email. Without this, an attacker with an unverified email could claim an existing account.
+        throw new ApiError(401, "Google email is not verified");
+    }
+
+    const email = payload.email.toLowerCase();
+    const googleId = payload.sub; // sub ("subject") is Google's permanent unique ID for that user. Even if the person changes their Gmail address or display name later, sub never changes.
+    // looks for an existing twitube account
+    let user = await User.findOne({ $or: [{ googleId }, { email }] });
+    // if it exists then 
+    if(user){
+        if(!user.googleId){
+            user.googleId = googleId;
+            await user.save( {validateBeforeSave: false });
+        }
+// If they originally signed up with email/password (!user.googleId), we attach googleId so their account is now linked to Google too (validateBeforeSave: false skips re-validating untouched fields).
+    } else{
+        // rawBase takes the part before @ in their email (e.g. harsh.h@gmail.com → harsh.h), strips anything not in [a-z0-9_.], and ensures it's at least 3 characters.
+        const rawBase = email.split("@")[0].toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 14);
+        const base = rawBase.length >= 3 ? rawBase : `user_${rawBase}`;
+        let username = base;
+        // while (await User.exists({ username })): if harsh is already taken, appends 4 random hex characters (_a3f1) until it's unique.
+        while (await User.exists({ username })) {
+            username = `${base.slice(0, 15)}_${crypto.randomBytes(2).toString("hex")}`;
+        }
+        const fullName = payload.name?.trim() || username;
+        const avatar = payload.picture || `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName)}`;
+        // uses their Google profile photo (payload.picture), with a fallback initials avatar so avatar: { required: true } in Mongoose always passes.
+        user = await User.create({
+            email,
+            username,
+            fullName,
+            avatar,
+            googleId,
+        });
+    }
+    const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(user._id);
+    const loggedInUser = await User.findById(user._id).select("-password -refreshTokens");
+    const options = {
+        httpOnly: true,
+        secure: true,
+        sameSite: "none",
+    };
+
+    return res
+        .status(200)
+        .cookie("accessToken", accessToken, options)
+        .cookie("refreshToken", refreshToken, options)
+        .json(
+            new ApiResponse(
+                200,
+                { user: loggedInUser, accessToken, refreshToken },
+                "User logged in with Google successfully"
+            )
+        );
 })
 
 const logoutUser = asyncHandler(async (req, res) => {
@@ -574,6 +657,7 @@ const removeVideoFromWatchHistory = asyncHandler( async(req, res) => {
 export {
     registerUser,
     loginUser,
+    googleLogin,
     logoutUser,
     refreshAccessToken,
     changeCurrentPassword,

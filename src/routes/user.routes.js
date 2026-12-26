@@ -2,6 +2,7 @@ import { Router } from "express"
 import { 
     loginUser,
     logoutUser, 
+    googleLogin,
     registerUser,
     refreshAccessToken,
     changeCurrentPassword,
@@ -34,6 +35,7 @@ router.route("/register").post(
     )
 
 router.route("/login").post(loginUser)
+router.route("/google").post(googleLogin)
  
 // secured routes
 router.route("/logout").post(verifyJWT , logoutUser)
