@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { GoogleOAuthProvider } from '@react-oauth/google';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, get, post, tokens } from './api';
 
@@ -39,6 +40,14 @@ export function AuthProvider({ children }) {
     return d.user;
   }, [qc]);
 
+  const googleLogin = useCallback(async (credential) => {
+    const d = await post('/users/google', { credential });
+    tokens.set(d.accessToken, d.refreshToken);
+    qc.clear();
+    setUser(d.user);
+    return d.user;
+  }, [qc]);
+
   const register = useCallback(async ({ fullName, username, email, password, avatar, coverImage }) => {
     const fd = new FormData();
     fd.append('fullName', fullName.trim());
@@ -64,6 +73,13 @@ export function AuthProvider({ children }) {
     return u;
   }, []);
 
-  const value = useMemo(() => ({ user, setUser, ready, login, register, logout, refreshUser }), [user, ready, login, register, logout, refreshUser]);
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+    const value = useMemo(
+      () => ({ user, setUser, ready, login, googleLogin, register, logout, refreshUser }),
+      [user, ready, login, googleLogin, register, logout, refreshUser]
+    );
+  return (
+    <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || ''}>
+      <Ctx.Provider value={value}>{children}</Ctx.Provider>
+    </GoogleOAuthProvider>
+  );
 }

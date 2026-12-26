@@ -6,11 +6,12 @@ import { errMsg } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { useToast } from '../lib/toast';
 import { useTitle } from '../lib/hooks';
+import { GoogleLogin } from '@react-oauth/google';
 
 export default function Auth({ mode }) {
   const isLogin = mode === 'login';
   useTitle(isLogin ? 'Sign in' : 'Create account');
-  const { login, register } = useAuth();
+  const { login, googleLogin, register } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
   const loc = useLocation();
@@ -54,6 +55,37 @@ export default function Auth({ mode }) {
           <Link to="/" className="mb-8 inline-flex items-center gap-2.5"><Logo size={34} /><Wordmark /></Link>
           <h1 className="font-title text-4xl">{isLogin ? 'Welcome back' : 'Create your account'}</h1>
           <p className="mb-7 mt-1.5 text-sm text-mute">{isLogin ? 'Sign in to like, comment and follow.' : 'It is free and takes under a minute.'}</p>
+
+          {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+            <>
+              <div className="mb-5 flex justify-center">
+                <GoogleLogin
+                  onSuccess={async (res) => {
+                    setErr('');
+                    setBusy(true);
+                    try {
+                      await googleLogin(res.credential);
+                      toast.ok('Welcome to TwiTube');
+                      nav(from, { replace: true });
+                    } catch (e2) {
+                      setErr(errMsg(e2));
+                      setBusy(false);
+                    }
+                  }}
+                  onError={() => setErr('Google sign-in failed. Please try again.')}
+                  text={isLogin ? 'continue_with' : 'signup_with'}
+                  shape="pill"
+                  size="large"
+                  width="384"
+                />
+              </div>
+              <div className="relative my-5 flex items-center">
+                <div className="flex-grow border-t border-line" />
+                <span className="mx-3 text-xs uppercase tracking-wider text-mute">or</span>
+                <div className="flex-grow border-t border-line" />
+              </div>
+            </>
+          )}
 
           <form onSubmit={submit} className="space-y-4" noValidate>
             {!isLogin && (
