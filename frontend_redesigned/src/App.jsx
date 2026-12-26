@@ -19,6 +19,7 @@ const Studio = lazy(() => import('./pages/Studio'));
 const Upload = lazy(() => import('./pages/Upload'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Auth = lazy(() => import('./pages/Auth'));
+const Legal = lazy(() => import('./pages/Legal'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 const Loading = () => <div className="grid min-h-[60dvh] place-items-center text-mute"><Spinner size={28} /></div>;
@@ -42,6 +43,8 @@ export default function App() {
           <Route path="studio" element={<Protected title="Manage your videos" text="Sign in to upload, edit and track your videos."><Studio /></Protected>} />
           <Route path="upload" element={<Protected title="Share a video" text="Sign in to upload your first video."><Upload /></Protected>} />
           <Route path="settings" element={<Protected title="Your settings"><Settings /></Protected>} />
+          <Route path="privacy" element={<Legal mode="privacy" />} />
+          <Route path="terms" element={<Legal mode="terms" />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
