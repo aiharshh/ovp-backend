@@ -171,14 +171,23 @@ export default function Layout() {
       <main className="flex min-h-[calc(100dvh-3.5rem)] flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-10 md:pl-[72px] xl:pl-[248px]">
         <div className="flex-1"><Outlet /></div>
         <footer className="mt-10 border-t border-line px-4 py-6 text-xs text-mute md:px-6">
-          <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <p className="max-w-2xl leading-relaxed">
+          <div className="mx-auto flex max-w-6xl flex-col gap-3">
+            <p className="max-w-3xl leading-relaxed">
               <strong className="text-ink">TwiTube</strong> — Watch and upload videos, short clips, and community posts, and follow your favorite creators.
               Google Sign-In uses your name, email address, and profile photo solely to create and authenticate your TwiTube account.
             </p>
-            <div className="flex shrink-0 items-center gap-4 font-semibold">
-              <Link to="/privacy" className="hover:text-ink underline underline-offset-4">Privacy Policy</Link>
-              <Link to="/terms" className="hover:text-ink underline underline-offset-4">Terms of Service</Link>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <p>
+                Built by <strong className="text-ink">Harsh Hublikar</strong>
+              </p>
+              <div className="flex flex-wrap items-center gap-4 font-semibold">
+                <a href="https://github.com/aiharshh" target="_blank" rel="noreferrer" className="hover:text-ink underline underline-offset-4">GitHub</a>
+                <a href="https://github.com/aiharshh/ovp-backend" target="_blank" rel="noreferrer" className="hover:text-ink underline underline-offset-4">Source Code</a>
+                <a href="https://linkedin.com/in/harshhublikar/" target="_blank" rel="noreferrer" className="hover:text-ink underline underline-offset-4">LinkedIn</a>
+                <a href="mailto:harshhublikar@gmail.com" className="hover:text-ink underline underline-offset-4">Contact</a>
+                <Link to="/privacy" className="hover:text-ink underline underline-offset-4">Privacy Policy</Link>
+                <Link to="/terms" className="hover:text-ink underline underline-offset-4">Terms of Service</Link>
+              </div>
             </div>
           </div>
         </footer>
