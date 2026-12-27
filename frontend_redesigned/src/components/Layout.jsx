@@ -168,8 +168,20 @@ export default function Layout() {
       <Banners />
       <TopBar className={immersive ? 'hidden md:flex' : ''} />
       <Sidebar />
-      <main className="min-h-[calc(100dvh-3.5rem)] pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-10 md:pl-[72px] xl:pl-[248px]">
-        <Outlet />
+      <main className="flex min-h-[calc(100dvh-3.5rem)] flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-10 md:pl-[72px] xl:pl-[248px]">
+        <div className="flex-1"><Outlet /></div>
+        <footer className="mt-10 border-t border-line px-4 py-6 text-xs text-mute md:px-6">
+          <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="max-w-2xl leading-relaxed">
+              <strong className="text-ink">TwiTube</strong> — Watch and upload videos, short clips, and community posts, and follow your favorite creators.
+              Google Sign-In uses your name, email address, and profile photo solely to create and authenticate your TwiTube account.
+            </p>
+            <div className="flex shrink-0 items-center gap-4 font-semibold">
+              <Link to="/privacy" className="hover:text-ink underline underline-offset-4">Privacy Policy</Link>
+              <Link to="/terms" className="hover:text-ink underline underline-offset-4">Terms of Service</Link>
+            </div>
+          </div>
+        </footer>
       </main>
       <BottomNav />
       <MiniPlayer />
