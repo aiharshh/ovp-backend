@@ -34,7 +34,7 @@
 
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
 body {
-  @apply bg-bg font-sans text-[15px] leading-[1.5] text-ink antialiased;
+  @apply bg-bg font-sans text-[15px] leading-[1.5] text-ink antialiased overflow-x-clip;
   min-height: 100dvh;
   -webkit-tap-highlight-color: transparent;
   overflow-wrap: anywhere;
@@ -78,7 +78,7 @@ button { @apply cursor-pointer; }
   .btn-sm { @apply min-h-[34px] px-3 text-[13px]; }
   .icon-btn { @apply inline-grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-raised active:scale-95 disabled:opacity-50; }
   .field {
-    @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[15px] text-ink outline-none transition placeholder:text-mute/70 focus:border-beam focus:ring-4 focus:ring-beam/15;
+    @apply w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-base text-ink outline-none transition placeholder:text-mute/70 focus:border-beam focus:ring-4 focus:ring-beam/15 md:text-[15px];
   }
   .chip { @apply inline-flex min-h-[34px] shrink-0 items-center rounded-full bg-raised px-3.5 text-[13px] font-semibold text-ink transition-colors hover:bg-line; }
   .chip-on { @apply bg-ink text-bg hover:bg-ink; }

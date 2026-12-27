@@ -132,7 +132,7 @@ export default function Shorts() {
     return () => document.removeEventListener('keydown', onKey);
   }, [active, go]);
 
-  const frame = 'relative h-[calc(100dvh-4.5rem-env(safe-area-inset-bottom))] bg-black md:-mb-10 md:h-[calc(100dvh-3.5rem)] md:bg-bg';
+  const frame = 'relative h-[calc(100dvh-3.75rem-env(safe-area-inset-bottom))] bg-black md:-mb-10 md:h-[calc(100dvh-3.5rem)] md:bg-bg';
 
   if (q.isLoading) return <div className={`${frame} grid place-items-center text-white/70 md:text-mute`}><Spinner size={30} /></div>;
   if (q.isError) return <div className={frame}><ErrorState error={q.error} onRetry={q.refetch} title="Could not load Shorts" /></div>;

@@ -76,7 +76,7 @@ export default function Auth({ mode }) {
                   text={isLogin ? 'continue_with' : 'signup_with'}
                   shape="pill"
                   size="large"
-                  width="384"
+                  width={typeof window !== 'undefined' ? String(Math.min(384, Math.max(260, window.innerWidth - 48))) : '320'}
                 />
               </div>
               <div className="relative my-5 flex items-center">

@@ -219,8 +219,8 @@ export default function Watch() {
                 <ArrowLeft size={18} />
                 <span>Comments <span className="ml-1 font-medium text-mute">{fmtNum(totalComments)}</span></span>
               </button>
-              <button type="button" onClick={closeMobileComments} className="btn btn-icon h-8 w-8" aria-label="Close comments">
-                <X size={16} />
+              <button type="button" onClick={closeMobileComments} className="icon-btn -mr-2" aria-label="Close comments">
+                <X size={18} />
               </button>
             </div>
             <Comments videoId={v._id} videoOwnerId={v.owner?._id} hideTitle />

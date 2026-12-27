@@ -170,7 +170,8 @@ export default function Layout() {
       <Sidebar />
       <main className="flex min-h-[calc(100dvh-3.5rem)] flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-10 md:pl-[72px] xl:pl-[248px]">
         <div className="flex-1"><Outlet /></div>
-        <footer className="mt-10 border-t border-line px-4 py-6 text-xs text-mute md:px-6">
+        {!pathname.startsWith('/shorts') && (
+          <footer className="mt-10 border-t border-line px-4 py-6 text-xs text-mute md:px-6">
           <div className="mx-auto flex max-w-6xl flex-col gap-3">
             <p className="max-w-3xl leading-relaxed">
               <strong className="text-ink">TwiTube</strong> — Watch and upload videos, short clips, and community posts, and follow your favorite creators.
@@ -190,7 +191,8 @@ export default function Layout() {
               </div>
             </div>
           </div>
-        </footer>
+          </footer>
+        )}
       </main>
       <BottomNav />
       <MiniPlayer />

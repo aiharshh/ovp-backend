@@ -23,7 +23,7 @@ export default function VideoCard({ video, row = false, listId, menu = true, hid
   ] : [];
 
   const thumb = (
-    <Link to={href} className={cx('relative block shrink-0 overflow-hidden bg-raised', row ? 'w-40 rounded-xl xs:w-44' : 'rounded-2xl')} tabIndex={-1} aria-hidden="true">
+    <Link to={href} className={cx('relative block shrink-0 overflow-hidden bg-raised', row ? 'w-36 rounded-xl sm:w-44' : 'rounded-2xl')} tabIndex={-1} aria-hidden="true">
       <div className="aspect-video">
         {video.thumbnail && <img src={video.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />}
       </div>

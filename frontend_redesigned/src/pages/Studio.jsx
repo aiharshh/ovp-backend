@@ -103,7 +103,7 @@ export default function Studio() {
         <Stat icon={Users} label="Followers" value={stats.data?.totalSubscribers} loading={stats.isLoading} />
       </div>
 
-      <div className="mb-4 mt-9 flex items-center justify-between gap-3">
+      <div className="mb-4 mt-9 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-title text-xl">Your videos</h2>
         <div className="flex gap-2">{['all', 'public', 'private'].map((f) => <button key={f} onClick={() => setFilter(f)} className={cx('chip capitalize', filter === f && 'chip-on')}>{f}</button>)}</div>
       </div>
