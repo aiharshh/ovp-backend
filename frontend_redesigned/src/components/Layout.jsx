@@ -4,6 +4,7 @@ import { useIsFetching, useIsMutating, useQueryClient } from '@tanstack/react-qu
 import { Clapperboard, Compass, Home, Keyboard, Library, LayoutDashboard, LogOut, Moon, Plus, Search, Settings, Sun, Upload, User, Users, WifiOff } from 'lucide-react';
 import { Avatar, ActionMenu, Logo, Wordmark, cx } from './ui';
 import MiniPlayer from './MiniPlayer';
+import Snowfall from './Snowfall';
 import UIHost from './UIHost';
 import { useAuth } from '../lib/auth';
 import { useSubscriptions } from '../lib/queries';
@@ -166,6 +167,7 @@ export default function Layout() {
     <UIHost>
       <ProgressStrip />
       <Banners />
+      <Snowfall />
       <TopBar className={immersive ? 'hidden md:flex' : ''} />
       <Sidebar />
       <main className="flex min-h-[calc(100dvh-3.5rem)] flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-10 md:pl-[72px] xl:pl-[248px]">

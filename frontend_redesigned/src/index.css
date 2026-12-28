@@ -32,6 +32,11 @@
   color-scheme: dark;
 }
 
+/* Optional Gray & White theme — uncomment the lines below whenever you want to switch: */
+/* :root { --bg: 246 246 248; --surface: 255 255 255; --raised: 238 238 242; --ink: 15 15 18; --mute: 100 100 110; --line: 226 226 232; --beam: 2 132 199; --on-beam: 255 255 255; }
+.dark { --bg: 11 11 13; --surface: 20 20 23; --raised: 32 32 37; --ink: 244 244 246; --mute: 156 156 166; --line: 44 44 50; --beam: 56 189 248; --on-beam: 9 12 16; } */
+
+
 html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }
 body {
   @apply bg-bg font-sans text-[15px] leading-[1.5] text-ink antialiased overflow-x-clip;
