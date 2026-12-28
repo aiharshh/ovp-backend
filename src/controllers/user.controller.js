@@ -357,7 +357,7 @@ const refreshAccessToken = asyncHandler(async (req, res) => {
 const changeCurrentPassword = asyncHandler(async (req, res) => {
     const { oldPassword, newPassword } = req.body ?? {};
 
-    if(typeof oldPassword !== "string" || !oldPassword.trim() || typeof newPassword !== "string" || !newPassword.trim()){
+    if(typeof newPassword !== "string" || !newPassword.trim()){
         throw new ApiError(400, "Old and New Password are required ")
     }
     if (newPassword.length < 8) {
@@ -368,10 +368,15 @@ const changeCurrentPassword = asyncHandler(async (req, res) => {
     if(!user){
         throw new ApiError(404, "User not found");
     }
-    const isPasswordCorrect = await user.isPasswordCorrect(oldPassword)
-
-    if (!isPasswordCorrect) {
-        throw new ApiError(400, "Invalid Old Password")
+    // Only verify oldPassword if the account already has a password (Google-only users start with none)
+    if (user.password) {
+        if (typeof oldPassword !== "string" || !oldPassword.trim()) {
+            throw new ApiError(400, "Old password is required");
+        }
+        const isPasswordCorrect = await user.isPasswordCorrect(oldPassword)
+        if(!isPasswordCorrect){
+            throw new ApiError(400, "Invalid Old Password");
+        }
     }
 
     user.password = newPassword;
