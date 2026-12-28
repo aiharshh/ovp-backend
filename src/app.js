@@ -20,7 +20,7 @@ const allowedOrigins = (process.env.CORS_ORIGIN || "")
 app.use(cors({
     origin(origin, cb) {
         if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
-        return cb(new Error("Origin not allowed by CORS"));
+        return cb(new ApiError(403, "Origin not allowed by CORS"));
     },
     credentials: true
 }));
@@ -60,8 +60,22 @@ const loginLimiter = rateLimit({
     }
 });
 
+const authActionLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    message: {
+        statusCode: 429,
+        success: false,
+        message: "Too many authentication attempts, please try again in 15 minutes"
+    },
+    standardHeaders: true,
+    legacyHeaders: false
+});
+
 app.use("/api/v1", apiLimiter);
 app.use("/api/v1/users/login", loginLimiter);
+app.use("/api/v1/users/register", authActionLimiter);
+app.use("/api/v1/users/google", authActionLimiter);
 
 // 4. routes import 
 import userRouter from "./routes/user.routes.js"
