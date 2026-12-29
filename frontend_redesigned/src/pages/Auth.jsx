@@ -109,6 +109,11 @@ export default function Auth({ mode }) {
                 <input className="field pr-12" type={show ? 'text' : 'password'} value={f.password} onChange={set('password')} autoComplete={isLogin ? 'current-password' : 'new-password'} required />
                 <button type="button" className="icon-btn absolute right-1 top-1/2 h-9 w-9 -translate-y-1/2" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'}>{show ? <EyeOff size={18} /> : <Eye size={18} />}</button>
               </div>
+              {isLogin && (
+                <div className="mt-1.5 text-right">
+                  <Link to="/forgot-password" className="text-xs font-semibold text-mute hover:text-ink">Forgot password?</Link>
+                </div>
+              )}
             </Field>
 
             {err && <p role="alert" className="rounded-xl bg-like/10 px-4 py-3 text-sm font-medium text-like">{err}</p>}

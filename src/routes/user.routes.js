@@ -3,6 +3,8 @@ import {
     loginUser,
     logoutUser, 
     googleLogin,
+    forgotPassword,
+    resetPassword,
     registerUser,
     refreshAccessToken,
     changeCurrentPassword,

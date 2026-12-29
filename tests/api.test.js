@@ -81,6 +81,24 @@ describe("TwiTube API Smoke & Security Tests", () => {
         expect(res.body.success).toBe(false);
     });
 
+    it("POST /api/v1/users/forgot-password rejects invalid email with 400", async () => {
+        const res = await request(app)
+            .post("/api/v1/users/forgot-password")
+            .send({ email: "not-an-email" });
+
+        expect(res.statusCode).toBe(400);
+        expect(res.body.success).toBe(false);
+    });
+
+    it("POST /api/v1/users/reset-password rejects missing token with 400", async () => {
+        const res = await request(app)
+            .post("/api/v1/users/reset-password")
+            .send({ newPassword: "password123" });
+
+        expect(res.statusCode).toBe(400);
+        expect(res.body.success).toBe(false);
+    });
+
     it("Rejects disallowed CORS origin with 403", async () => {
         const res = await request(app)
             .get("/api/v1/healthcheck")

@@ -72,6 +72,8 @@ const cases = [
   ['/settings', /Appearance/],
   ['/login', /Welcome back/],
   ['/register', /Create your account/],
+  ['/forgot-password', /Forgot password/],
+  ['/reset-password?token=demo', /Set new password/],
   ['/privacy', /Privacy Policy/],
   ['/terms', /Terms of Service/],
   ['/nope', /does not exist/],

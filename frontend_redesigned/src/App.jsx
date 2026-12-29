@@ -19,6 +19,7 @@ const Studio = lazy(() => import('./pages/Studio'));
 const Upload = lazy(() => import('./pages/Upload'));
 const Settings = lazy(() => import('./pages/Settings'));
 const Auth = lazy(() => import('./pages/Auth'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const Legal = lazy(() => import('./pages/Legal'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -31,6 +32,8 @@ export default function App() {
       <Routes>
         <Route path="login" element={<Auth mode="login" />} />
         <Route path="register" element={<Auth mode="register" />} />
+        <Route path="forgot-password" element={<ResetPassword mode="forgot" />} />
+        <Route path="reset-password" element={<ResetPassword mode="reset" />} />
         <Route element={<Layout />}>
           <Route index element={<Home />} />
           <Route path="explore" element={<Explore />} />
