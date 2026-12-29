@@ -33,7 +33,7 @@ const generateAccessAndRefreshTokens = async (userId, previousToken = null) => {
 
         return { accessToken, refreshToken };
 
-    } catch (error) {
+    } catch {
         throw new ApiError(500, "Something went wrong while generating refresh and access token");
     }
 }

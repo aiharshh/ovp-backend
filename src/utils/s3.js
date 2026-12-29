@@ -169,7 +169,7 @@ const getMultipartPartUrl = async( fileKey, uploadId, partNumber) => {
         });
         return await getSignedUrl(s3Client, command, { expiresIn: 900});
     } catch(error){
-        console.error("Presign Part Error");
+        console.error("Presign Part Error:", error);
         return null;
     }
 }

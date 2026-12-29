@@ -49,6 +49,12 @@ const userSchema = new mongoose.Schema({
         unique: true,
         sparse: true, // sparse: true? Normal email/password users won't have a googleId. In MongoDB, a plain unique: true index treats missing/null values as duplicates, so the 2nd normal signup would crash with E11000 duplicate key! sparse: true tells MongoDB to only enforce uniqueness on documents that actually have googleId.
     },
+        resetPasswordToken: {
+        type: String,
+    },
+    resetPasswordExpiry: {
+        type: Date,
+    },
     refreshTokens: [
         {
             type: String
