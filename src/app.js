@@ -76,6 +76,8 @@ app.use("/api/v1", apiLimiter);
 app.use("/api/v1/users/login", loginLimiter);
 app.use("/api/v1/users/register", authActionLimiter);
 app.use("/api/v1/users/google", authActionLimiter);
+app.use("/api/v1/users/forgot-password", authActionLimiter);
+app.use("/api/v1/users/reset-password", authActionLimiter);
 
 // 4. routes import 
 import userRouter from "./routes/user.routes.js"

@@ -36,6 +36,8 @@ router.route("/register").post(
 
 router.route("/login").post(loginUser)
 router.route("/google").post(googleLogin)
+router.route("/forgot-password").post(forgotPassword)
+router.route("/reset-password").post(resetPassword)
  
 // secured routes
 router.route("/logout").post(verifyJWT , logoutUser)

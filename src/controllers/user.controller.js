@@ -7,6 +7,7 @@ import jwt from "jsonwebtoken";
 import mongoose, { isValidObjectId } from 'mongoose';
 import fs from "fs";
 import crypto from "crypto";
+import { sendEmail } from "../utils/mailer.js";
 import { OAuth2Client } from "google-auth-library";
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -387,6 +388,73 @@ const changeCurrentPassword = asyncHandler(async (req, res) => {
         .json(new ApiResponse(200, {}, "Password Changed Successfully"))
 })
 
+const forgotPassword = asyncHandler(async (req, res) => {
+    const { email } = req.body ?? {};
+    if (typeof email !== "string" || !EMAIL_REGEX.test(email.trim())) {
+        throw new ApiError(400, "Valid email is required");
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
+
+    // Always return the same generic 200 so attackers cannot enumerate registered emails
+    const genericMsg = "If an account exists for that email, a password reset link has been sent.";
+    if (!user) {
+        return res.status(200).json(new ApiResponse(200, {}, genericMsg));
+    }
+
+    const rawToken = crypto.randomBytes(32).toString("hex");
+    user.resetPasswordToken = hashToken(rawToken);
+    user.resetPasswordExpiry = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+    await user.save({ validateBeforeSave: false });
+
+    const clientUrl = (process.env.CORS_ORIGIN || "http://localhost:5173").split(",")[0].trim();
+    const resetUrl = `${clientUrl}/reset-password?token=${rawToken}`;
+
+    try {
+        await sendEmail({
+            to: user.email,
+            subject: "Reset your TwiTube password",
+            text: `Reset your TwiTube password (expires in 15 minutes): ${resetUrl}`,
+            html: `<p>Hi ${user.fullName},</p><p>Click below to reset your TwiTube password. This link expires in <strong>15 minutes</strong>.</p><p><a href="${resetUrl}">Reset Password</a></p><p>If you did not request this, you can safely ignore this email.</p>`,
+        });
+    } catch {
+        user.resetPasswordToken = undefined;
+        user.resetPasswordExpiry = undefined;
+        await user.save({ validateBeforeSave: false });
+        throw new ApiError(500, "Could not send reset email. Please try again later.");
+    }
+
+    return res.status(200).json(new ApiResponse(200, {}, genericMsg));
+});
+
+const resetPassword = asyncHandler(async (req, res) => {
+    const { token, newPassword } = req.body ?? {};
+    if (typeof token !== "string" || !token.trim()) {
+        throw new ApiError(400, "Reset token is required");
+    }
+    if (typeof newPassword !== "string" || newPassword.trim().length < 8) {
+        throw new ApiError(400, "New password must be at least 8 characters long");
+    }
+
+    const user = await User.findOne({
+        resetPasswordToken: hashToken(token.trim()),
+        resetPasswordExpiry: { $gt: new Date() },
+    });
+
+    if (!user) {
+        throw new ApiError(400, "Reset link is invalid or has expired");
+    }
+
+    user.password = newPassword;
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpiry = undefined;
+    user.refreshTokens = []; // invalidate old sessions after password reset
+    await user.save({ validateBeforeSave: false });
+
+    return res.status(200).json(new ApiResponse(200, {}, "Password reset successfully"));
+});
+
 const getCurrentUser = asyncHandler(async (req, res) => {
     return res
         .status(200)
@@ -663,6 +731,8 @@ export {
     registerUser,
     loginUser,
     googleLogin,
+    forgotPassword,
+    resetPassword,
     logoutUser,
     refreshAccessToken,
     changeCurrentPassword,
