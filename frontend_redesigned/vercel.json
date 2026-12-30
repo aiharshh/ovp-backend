@@ -1,6 +1,16 @@
 {
   "rewrites": [
-    { "source": "/((?!assets/|icons/|sw.js|manifest.webmanifest|favicon.svg).*)", "destination": "/index.html" }
+    {
+      "source": "/watch/:id",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(bot|crawl|spider|slurp|facebookexternalhit|WhatsApp|LinkedInBot|Twitterbot|Discordbot|TelegramBot|Slackbot|Applebot).*" }],
+      "destination": "/api/og?type=video&id=:id"
+    },
+    {
+      "source": "/c/:username",
+      "has": [{ "type": "header", "key": "user-agent", "value": ".*(bot|crawl|spider|slurp|facebookexternalhit|WhatsApp|LinkedInBot|Twitterbot|Discordbot|TelegramBot|Slackbot|Applebot).*" }],
+      "destination": "/api/og?type=channel&username=:username"
+    },
+    { "source": "/((?!api/|assets/|icons/|sw.js|manifest.webmanifest|favicon.svg).*)", "destination": "/index.html" }
   ],
   "headers": [
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
