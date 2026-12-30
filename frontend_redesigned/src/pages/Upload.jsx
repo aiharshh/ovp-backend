@@ -272,7 +272,7 @@ export default function Upload() {
               <div className="aspect-video w-full overflow-hidden rounded-2xl bg-raised sm:w-64">{thumbUrl && <img src={thumbUrl} alt="Thumbnail preview" className="h-full w-full object-cover" />}</div>
               <div className="min-w-0 flex-1 space-y-3">
                 <label className="block text-sm"><span className="mb-1 block text-mute">Pick a moment from the video</span>
-                  <input type="range" min="0" max="100" value={frame} disabled={busy} onChange={(e) => setFrame(Number(e.target.value))} onPointerUp={(e) => grab(Number(e.currentTarget.value))} onKeyUp={(e) => grab(Number(e.currentTarget.value))} className="w-full accent-[rgb(var(--beam))]" />
+                  <input type="range" min="0" max="100" value={frame} disabled={busy} onChange={(e) => setFrame(Number(e.target.value))} onPointerUp={(e) => grab(Number(e.currentTarget.value))} onPointerCancel={(e) => grab(Number(e.currentTarget.value))} onTouchEnd={(e) => grab(Number(e.currentTarget.value))} onKeyUp={(e) => grab(Number(e.currentTarget.value))} className="w-full accent-[rgb(var(--beam))]" />
                 </label>
                 <label className="btn btn-quiet cursor-pointer"><ImagePlus size={17} />Use my own image<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy} onChange={(e) => { if (e.target.files?.[0]) setThumbnail(e.target.files[0]); }} /></label>
               </div>

@@ -102,7 +102,7 @@ export default function Watch() {
   const nextHref = next ? `/watch/${next._id}${inList ? `?list=${listId}` : ''}` : null;
 
   // ----- autoplay next -----
-  useEffect(() => { if (p.ended && next && prefs.autoplayNext) setCount(5); else if (!p.ended) setCount(null); }, [p.ended]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p.ended && nextHref && prefs.autoplayNext) setCount(5); else if (!p.ended) setCount(null); }, [p.ended, nextHref]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (count === null) return undefined;
     if (count <= 0) { nav(nextHref); return undefined; }

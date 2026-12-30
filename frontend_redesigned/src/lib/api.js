@@ -49,6 +49,7 @@ api.interceptors.response.use(
         })
         .finally(() => { refreshing = null; });
       const fresh = await refreshing;
+      if (!fresh) throw new Error('Refresh failed');
       original.headers.Authorization = `Bearer ${fresh}`;
       return api(original);
     } catch (e2) {

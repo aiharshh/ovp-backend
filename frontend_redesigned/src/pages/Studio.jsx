@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Eye, Heart, ImagePlus, Lock, Pencil, Plus, Trash2, Upload, Users, Video } from 'lucide-react';
@@ -25,9 +25,16 @@ function EditSheet({ video, onClose, onSaved }) {
   const [title, setTitle] = useState(video?.title || '');
   const [desc, setDesc] = useState(video?.description || '');
   const [thumb, setThumb] = useState(null);
+  const [thumbPreview, setThumbPreview] = useState('');
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!thumb) { setThumbPreview(''); return undefined; }
+    const u = URL.createObjectURL(thumb);
+    setThumbPreview(u);
+    return () => URL.revokeObjectURL(u);
+  }, [thumb]);
   if (!video) return null;
-  const preview = thumb ? URL.createObjectURL(thumb) : video.thumbnail;
+  const preview = thumbPreview || video.thumbnail;
 
   const save = async () => {
     if (!title.trim()) return;
@@ -74,7 +81,7 @@ export default function Studio() {
 
   const videos = (Array.isArray(list.data) ? list.data : list.data?.docs || []).filter((v) => filter === 'all' || (filter === 'public' ? v.isPublished : !v.isPublished));
   const total = Array.isArray(list.data) ? list.data.length : list.data?.docs?.length || 0;
-  const refresh = () => ['studio', 'stats', 'videos', 'feed'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  const refresh = () => ['studio', 'stats', 'videos', 'video', 'feed'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 
   const toggle = async (v) => {
     const key = ['studio', user._id];

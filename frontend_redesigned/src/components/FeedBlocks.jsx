@@ -36,7 +36,7 @@ export default function FeedBlocks({ items, hideFirstOnDesktop = false, postsTit
           <PostStrip posts={posts.slice(ci * 4, ci * 4 + 4)} title={postsTitle} />
         </Fragment>
       ))}
-      <PostStrip posts={posts.slice(Math.max(1, chunks.length) * 4)} title={postsTitle} />
+      <PostStrip posts={posts.slice(chunks.length * 4)} title={postsTitle} />
     </>
   );
 }

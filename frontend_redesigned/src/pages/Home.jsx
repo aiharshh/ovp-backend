@@ -30,7 +30,7 @@ function ContinueWatching() {
               <p className="mt-2 line-clamp-2 text-sm font-semibold leading-snug">{v.title}</p>
               <p className="truncate text-xs text-mute">{v.owner?.fullName || v.owner?.username}</p>
             </Link>
-            <button className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full bg-black/60 text-white opacity-100 md:opacity-0 md:group-hover:opacity-100"
+            <button className="absolute right-1.5 top-1.5 grid h-9 w-9 place-items-center rounded-full bg-black/60 text-white opacity-100 md:opacity-0 md:group-hover:opacity-100"
               aria-label="Remove from continue watching" onClick={() => { progress.remove(v.id); setList(progress.unfinished(8)); }}><X size={15} /></button>
           </div>
         ))}

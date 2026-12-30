@@ -171,7 +171,7 @@ export default function Layout() {
       <Snowfall />
       <TopBar className={immersive ? 'hidden md:flex' : ''} />
       <Sidebar />
-      <main className="flex min-h-[calc(100dvh-3.5rem)] flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-10 md:pl-[72px] xl:pl-[248px]">
+      <main className={cx('flex min-h-[calc(100dvh-3.5rem)] flex-col md:pl-[72px] xl:pl-[248px]', pathname.startsWith('/shorts') ? 'pb-0' : 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-10')}>
         <div className="flex-1"><Outlet /></div>
         {!pathname.startsWith('/shorts') && (
           <footer className="mt-10 border-t border-line px-4 py-6 text-xs text-mute md:px-6">

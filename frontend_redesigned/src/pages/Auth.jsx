@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Camera, Eye, EyeOff } from 'lucide-react';
 import { Avatar, Field, Logo, Spinner, Wordmark } from '../components/ui';
@@ -18,6 +18,13 @@ export default function Auth({ mode }) {
   const from = loc.state?.from || '/';
   const [f, setF] = useState({ fullName: '', username: '', email: '', identifier: '', password: '' });
   const [avatar, setAvatar] = useState(null);
+  const [avatarUrl, setAvatarUrl] = useState(null);
+  useEffect(() => {
+    if (!avatar) { setAvatarUrl(null); return undefined; }
+    const u = URL.createObjectURL(avatar);
+    setAvatarUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [avatar]);
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -98,7 +105,7 @@ export default function Auth({ mode }) {
               <>
                 <div className="flex items-center gap-4">
                   <label className="relative cursor-pointer">
-                    <Avatar src={avatar ? URL.createObjectURL(avatar) : null} name={f.fullName || '?'} size={64} />
+                    <Avatar src={avatarUrl} name={f.fullName || '?'} size={64} />
                     <span className="absolute -bottom-1 -right-1 grid h-7 w-7 place-items-center rounded-full bg-ink text-bg"><Camera size={14} /></span>
                     <input type="file" accept="image/*" hidden onChange={(e) => setAvatar(e.target.files?.[0] || null)} aria-label="Profile photo" />
                   </label>

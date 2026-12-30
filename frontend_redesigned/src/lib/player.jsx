@@ -137,8 +137,13 @@ export function PlayerProvider({ children }) {
 
   // Lock-screen / headset controls and artwork (mobile "now playing")
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !current) return;
+    if (!('mediaSession' in navigator)) return;
     try {
+      if (!current) {
+        navigator.mediaSession.metadata = null;
+        ['play', 'pause', 'seekbackward', 'seekforward'].forEach((a) => navigator.mediaSession.setActionHandler(a, null));
+        return;
+      }
       navigator.mediaSession.metadata = new window.MediaMetadata({
         title: current.title || 'TwiTube',
         artist: current.owner?.fullName || current.owner?.username || '',

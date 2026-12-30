@@ -79,7 +79,7 @@ export default function Settings() {
         <div className="mb-5 flex items-center gap-4">
           <div className="relative">
             <Avatar src={user.avatar} name={user.fullName} size={72} />
-            <label className="absolute -bottom-1 -right-1 grid h-8 w-8 cursor-pointer place-items-center rounded-full bg-ink text-bg shadow">
+            <label className="absolute -bottom-1 -right-1 grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-ink text-bg shadow">
               {imgBusy === 'avatar' ? <Spinner size={14} /> : <Camera size={15} />}
               <input type="file" accept="image/*" hidden onChange={(e) => upload('avatar', e.target.files?.[0])} aria-label="Change profile photo" />
             </label>
@@ -89,7 +89,7 @@ export default function Settings() {
         <form onSubmit={saveProfile} className="space-y-4">
           <Field label="Full name"><input className="field" value={name} onChange={(e) => setName(e.target.value)} required /></Field>
           <Field label="Email"><input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
-          <button className="btn btn-primary" disabled={saving || (name === user.fullName && email === user.email)}>{saving ? <Spinner size={16} /> : 'Save profile'}</button>
+          <button className="btn btn-primary" disabled={saving || (name.trim() === user.fullName && email.trim().toLowerCase() === user.email)}>{saving ? <Spinner size={16} /> : 'Save profile'}</button>
         </form>
       </Section>
 

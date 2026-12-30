@@ -27,7 +27,7 @@ export function ToastProvider({ children }) {
     <Ctx.Provider value={api}>
       {children}
       <div
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-[90] flex flex-col items-center gap-2 px-4 md:bottom-6"
+        className="pointer-events-none fixed inset-x-0 top-[calc(4rem+env(safe-area-inset-top))] z-[90] flex flex-col items-center gap-2 px-4 md:bottom-6 md:top-auto"
         role="status" aria-live="polite"
       >
         {items.map((t) => {

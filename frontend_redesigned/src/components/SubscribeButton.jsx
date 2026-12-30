@@ -29,6 +29,8 @@ export default function SubscribeButton({ channelId, subscribed, onChange, class
       toast.ok(r.subscribed ? 'Following' : 'Unfollowed');
       qc.invalidateQueries({ queryKey: ['subs'] });
       qc.invalidateQueries({ queryKey: ['feed', 'following'] });
+      qc.invalidateQueries({ queryKey: ['channel'] });
+      qc.invalidateQueries({ queryKey: ['video'] });
     } catch (e) { setOn(was); onChange?.(was); toast.error(errMsg(e)); } finally { setBusy(false); }
   };
 

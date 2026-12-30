@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Check, Loader2, MoreVertical, X } from 'lucide-react';
 import { useInView } from '../lib/hooks';
@@ -6,10 +6,11 @@ import { useInView } from '../lib/hooks';
 export const cx = (...a) => a.filter(Boolean).join(' ');
 
 export function Logo({ size = 28, className = '' }) {
+  const clipId = useId();
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" className={className} aria-hidden="true">
-      <defs><clipPath id="lg"><rect width="64" height="64" rx="18" /></clipPath></defs>
-      <g clipPath="url(#lg)">
+      <defs><clipPath id={clipId}><rect width="64" height="64" rx="18" /></clipPath></defs>
+      <g clipPath={`url(#${clipId})`}>
         <rect width="64" height="64" fill="rgb(var(--ink))" />
         {['#FFD23F', '#2EC4D6', '#3DD68C', '#F0368C', '#FF5A3C', '#4C6FFF'].map((c, i) => (
           <rect key={c} x={i * 10.67} width="10.8" height="22" fill={c} />
@@ -26,6 +27,7 @@ export function Wordmark({ className = '' }) {
 
 export function Avatar({ src, name = '?', size = 36, className = '' }) {
   const [bad, setBad] = useState(false);
+  useEffect(() => { setBad(false); }, [src]);
   const letter = (name || '?').trim().charAt(0).toUpperCase();
   return (
     <span className={cx('inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-raised font-bold text-mute', className)} style={{ width: size, height: size, fontSize: size * 0.42 }}>
@@ -48,7 +50,7 @@ export const Spinner = ({ size = 18, className = '' }) => <Loader2 size={size} c
 
 export function Empty({ icon: Icon, title, text, action }) {
   return (
-    <div className="mx-auto flex max-w-sm flex-col items-center px-4 py-14 text-center">
+    <div role="alert" className="mx-auto flex max-w-sm flex-col items-center px-4 py-14 text-center">
       {Icon && <span className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-raised text-mute"><Icon size={26} /></span>}
       <h3 className="font-title text-xl">{title}</h3>
       {text && <p className="mt-1.5 text-sm text-mute">{text}</p>}
@@ -62,7 +64,7 @@ export function ErrorState({ error, onRetry, title = 'Could not load this' }) {
   const text = status === 403 ? 'You do not have access to this.' : status === 404 ? 'It may have been removed.'
     : !error?.response ? 'Check your connection. If the server was asleep it needs about 30 seconds to wake up.' : (error.response.data?.message || 'Please try again.');
   return (
-    <div className="mx-auto flex max-w-sm flex-col items-center px-4 py-14 text-center">
+    <div role="alert" className="mx-auto flex max-w-sm flex-col items-center px-4 py-14 text-center">
       <span className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-like/10 text-like"><AlertTriangle size={26} /></span>
       <h3 className="font-title text-xl">{title}</h3>
       <p className="mt-1.5 text-sm text-mute">{text}</p>
