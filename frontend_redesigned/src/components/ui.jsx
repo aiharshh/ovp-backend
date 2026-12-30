@@ -87,7 +87,7 @@ export function Tabs({ items, value, onChange, to }) {
     <div className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0" role="tablist">
       {items.map((t) => {
         const on = value === t.key;
-        const cls = cx('relative shrink-0 px-4 py-3 text-sm font-semibold transition-colors', on ? 'text-ink' : 'text-mute hover:text-ink');
+        const cls = cx('relative shrink-0 whitespace-nowrap px-4 py-3 text-sm font-semibold transition-colors', on ? 'text-ink' : 'text-mute hover:text-ink');
         const inner = (<>{t.label}{t.count != null && <span className="ml-1.5 text-xs font-medium text-mute">{t.count}</span>}{on && <span className="absolute inset-x-3 -bottom-px h-[3px] rounded-full bg-ink" />}</>);
         return to
           ? <Link key={t.key} to={to(t.key)} role="tab" aria-selected={on} className={cls} replace>{inner}</Link>

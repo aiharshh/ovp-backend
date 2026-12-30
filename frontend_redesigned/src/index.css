@@ -42,7 +42,7 @@ body {
   @apply bg-bg font-sans text-[15px] leading-[1.5] text-ink antialiased overflow-x-clip;
   min-height: 100dvh;
   -webkit-tap-highlight-color: transparent;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 img, video { @apply max-w-full; }
 button, a, input, textarea, select { -webkit-tap-highlight-color: transparent; }

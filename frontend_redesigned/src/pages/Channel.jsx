@@ -90,7 +90,7 @@ export default function Channel() {
 
       <div className="px-4 md:px-2">
         <div className="-mt-10 flex flex-wrap items-end gap-x-5 gap-y-3 md:-mt-14">
-          <span className="rounded-full ring-4 ring-bg">{c ? <Avatar src={c.avatar} name={c.fullName} size={96} className="md:!h-28 md:!w-28" /> : <Skeleton className="h-24 w-24 rounded-full" />}</span>
+          <span className="relative z-10 rounded-full bg-bg ring-4 ring-bg">{c ? <Avatar src={c.avatar} name={c.fullName} size={96} className="md:!h-28 md:!w-28" /> : <Skeleton className="h-24 w-24 rounded-full" />}</span>
           <div className="min-w-0 flex-1 pb-1">
             {c ? (
               <>

@@ -138,7 +138,7 @@ function Sidebar() {
 function BottomNav() {
   const { user } = useAuth();
   const ui = useUI();
-  const base = 'relative flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition-colors';
+  const base = 'relative flex flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap py-2 text-[11px] font-semibold transition-colors';
   const tab = (to, label, Icon, end) => (
     <NavLink to={to} end={end} className={({ isActive }) => cx(base, isActive ? 'text-ink' : 'text-mute')}>
       {({ isActive }) => (<>
