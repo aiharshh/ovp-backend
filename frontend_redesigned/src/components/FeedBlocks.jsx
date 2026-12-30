@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { Link } from 'react-router-dom';
 import VideoCard from './VideoCard';
 import PostCard from './PostCard';
 
@@ -8,7 +9,10 @@ export function PostStrip({ posts, title = 'From the community' }) {
   if (!posts.length) return null;
   return (
     <section className="my-9" aria-label={title}>
-      <h2 className="mb-3 font-title text-xl">{title}</h2>
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 className="font-title text-xl">{title}</h2>
+        <Link to="/posts" className="text-xs font-semibold text-beam hover:underline">See all</Link>
+      </div>
       <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
         {posts.map((p) => <div key={p._id} className="w-[285px] shrink-0 snap-start md:w-[330px]"><PostCard tweet={p} compact className="h-full" /></div>)}
       </div>

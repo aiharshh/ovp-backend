@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useIsFetching, useIsMutating, useQueryClient } from '@tanstack/react-query';
-import { Clapperboard, Compass, Home, Keyboard, Library, LayoutDashboard, LogOut, Moon, Plus, Search, Settings, Sun, Upload, User, Users, WifiOff } from 'lucide-react';
+import { Clapperboard, Compass, Home, Keyboard, Library, LayoutDashboard, LogOut, MessageSquareText, Moon, Plus, Search, Settings, Sun, Upload, User, Users, WifiOff } from 'lucide-react';
 import { Avatar, ActionMenu, Logo, Wordmark, cx } from './ui';
 import MiniPlayer from './MiniPlayer';
 import Snowfall from './Snowfall';
@@ -54,6 +54,7 @@ function Banners() {
 const NAV = [
   { to: '/', label: 'Home', icon: Home, end: true },
   { to: '/shorts', label: 'Shorts', icon: Clapperboard },
+  { to: '/posts', label: 'Posts', icon: MessageSquareText },
   { to: '/explore', label: 'Explore', icon: Compass },
   { to: '/following', label: 'Following', icon: Users },
   { to: '/library', label: 'Library', icon: Library },

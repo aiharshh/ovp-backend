@@ -10,6 +10,7 @@ import { SpeedInsights } from "@vercel/speed-insights/react";
 const Home = lazy(() => import('./pages/Home'));
 const Explore = lazy(() => import('./pages/Explore'));
 const Shorts = lazy(() => import('./pages/Shorts'));
+const Posts = lazy(() => import('./pages/Posts'));
 const Watch = lazy(() => import('./pages/Watch'));
 const Channel = lazy(() => import('./pages/Channel'));
 const Following = lazy(() => import('./pages/Following'));
@@ -38,6 +39,7 @@ export default function App() {
           <Route index element={<Home />} />
           <Route path="explore" element={<Explore />} />
           <Route path="shorts" element={<Shorts />} />
+          <Route path="posts" element={<Posts />} />
           <Route path="watch/:id" element={<Watch />} />
           <Route path="c/:username/:tab?" element={<Channel />} />
           <Route path="playlist/:id" element={<Playlist />} />

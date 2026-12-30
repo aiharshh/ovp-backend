@@ -56,6 +56,7 @@ const cases = [
   ['/explore', /Explore/],
   ['/explore?q=sample', /Results for/],
   ['/shorts', /Third/],
+  ['/posts', /Hello community post/],
   ['/watch/v1', /Sample video title/],
   ['/watch/v1?list=p1', /My Playlist/],
   ['/c/bob', /Bob Builder/],
