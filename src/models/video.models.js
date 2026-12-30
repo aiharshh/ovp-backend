@@ -30,6 +30,11 @@ const videoSchema = new mongoose.Schema({
         type: Boolean,
         default: true,
     },
+    isShort: {
+        type: Boolean,
+        default: false,
+        index: true,
+    },
     owner: {
         type: mongoose.Schema.Types.ObjectId,
         ref: "User",
@@ -41,6 +46,7 @@ const videoSchema = new mongoose.Schema({
 }, {timestamps: true})
 
 videoSchema.index({ isPublished: 1, createdAt: -1 });
+videoSchema.index({ isPublished: 1, isShort: 1, createdAt: -1 });
 videoSchema.index({ owner: 1, isPublished: 1, createdAt: -1 });
 videoSchema.index({ isPublished: 1, views: -1 });
 

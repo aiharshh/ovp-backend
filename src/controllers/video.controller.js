@@ -53,7 +53,7 @@ const isTrustedMediaUrl = (rawUrl, userId) => {
 };
 
 const getAllVideos = asyncHandler(async (req, res) => {
-    const { page = 1, limit = 10, query, sortBy, sortType, userId } = req.query;
+    const { page = 1, limit = 10, query, sortBy, sortType, userId, isShort } = req.query;
     //TODO: get all videos based on query, sort, pagination
 
     const parsedPage = Math.max(1, parseInt(page, 10) || 1);
@@ -62,6 +62,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
     const normalizedQuery = typeof query === "string" ? query.trim().slice(0, 100) : "";
     const safeSortBy = ALLOWED_SORT_FIELDS.has(sortBy) ? sortBy : "createdAt";
     const safeSortType = sortType === "asc" ? "asc" : "desc";
+    const shortFilter = isShort === "true" ? true : isShort === "false" ? false : null;
 
     // if the junior engineer does 
     // const video = await Video.find(); -> Node.js will attempt to pull all 1,000,000 documents 
@@ -72,7 +73,7 @@ const getAllVideos = asyncHandler(async (req, res) => {
     // Redis will be here so we will check the cache first from req.query,
     // Now we will make a dynamic key from all things like page, limit, etc
 
-    const cacheKey = `videos:feed:${parsedPage}:${parsedLimit}:${normalizedQuery || ""}:${safeSortBy || "createdAt"}:${safeSortType || "desc"}:${userId || "all"}`;
+    const cacheKey = `videos:feed:${parsedPage}:${parsedLimit}:${normalizedQuery || ""}:${safeSortBy || "createdAt"}:${safeSortType || "desc"}:${userId || "all"}:${shortFilter === null ? "all" : shortFilter}`;
     // cacheKey is a string so no need to check if(cacheKey)
     const cachedVideos = await getCache(cacheKey);
     if(cachedVideos){
@@ -94,6 +95,10 @@ const getAllVideos = asyncHandler(async (req, res) => {
     // If user filtered by creator, push a creator stage!
     // Push the owner details stage!
     // Push the sort stage!
+
+    if (shortFilter !== null) {
+        pipeline.push({ $match: { isShort: shortFilter } });
+    }
 
     if(userId){
         if (!isValidObjectId(userId)) {
@@ -207,7 +212,7 @@ const publishAVideo = asyncHandler( async(req, res)=> {
     // 6. Get duration from Cloudinary video response
     // 7. Create video document in MongoDB (with owner = req.user._id)
     // 8. Return response
-    const { title, description } = req.body ?? {};
+    const { title, description, isShort } = req.body ?? {};
 
     const videoFileLocalPath = req.files?.videoFile?.[0]?.path;
     const thumbnailFileLocalPath = req.files?.thumbnail?.[0]?.path;
@@ -245,6 +250,7 @@ const publishAVideo = asyncHandler( async(req, res)=> {
             thumbnail: thumbnail.url,
             owner: req.user._id,
             isPublished: true,
+            isShort: isShort === true || isShort === "true",
             ...(embedding ? { embedding } : {})
         });
 
@@ -598,7 +604,7 @@ const getPresignedUploadUrl = asyncHandler( async(req, res) => {
 })
 
 const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
-    const { title, description, videoUrl, thumbnailUrl, duration, isPublished } = req.body ?? {};
+    const { title, description, videoUrl, thumbnailUrl, duration, isPublished, isShort } = req.body ?? {};
     if( typeof title !== "string" || !title.trim() ||
         typeof description !== "string" || !description.trim()){
             throw new ApiError(400, "Title or Description can't be blank")
@@ -638,6 +644,7 @@ const confirmDirectVideoUpload = asyncHandler( async(req, res) => {
         duration: safeDuration || 0,
         owner: req.user?._id,
         isPublished: typeof isPublished === "boolean" ? isPublished : true,
+        isShort: typeof isShort === "boolean" ? isShort : false,
         ...(embedding ? { embedding } : {})
     })
 

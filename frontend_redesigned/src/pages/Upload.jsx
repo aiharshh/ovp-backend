@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, FileVideo, ImagePlus, Lock, Globe, UploadCloud, X } from 'lucide-react';
+import { CheckCircle2, Clapperboard, FileVideo, ImagePlus, Lock, Globe, UploadCloud, Video, X } from 'lucide-react';
 import { Field, Segmented, Spinner, cx } from '../components/ui';
 import { api, errMsg, patch, post } from '../lib/api';
 import { useToast } from '../lib/toast';
@@ -48,6 +48,7 @@ export default function Upload() {
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [isPublic, setPublic] = useState(true);
+  const [isShort, setIsShort] = useState(false);
   const [thumb, setThumb] = useState(null);
   const [thumbUrl, setThumbUrl] = useState('');
   const [frame, setFrame] = useState(10);          // percent along the video
@@ -76,7 +77,9 @@ export default function Upload() {
     try {
       const v = await openVideo(u);
       probe.current = v;
-      setFile(f); setUrl(u); setDuration(Number.isFinite(v.duration) ? v.duration : 0);
+      const len = Number.isFinite(v.duration) ? v.duration : 0;
+      const vertical = (v.videoHeight || 0) > (v.videoWidth || 0);
+      setFile(f); setUrl(u); setDuration(len); setIsShort(vertical && len > 0 && len <= 120);
       setTitle((t) => t || f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim());
       setFrame(10);
       try { setThumbnail(await frameAt(v, (v.duration || 10) * 0.1)); } catch { /* user can upload an image instead */ }
@@ -89,7 +92,7 @@ export default function Upload() {
     try { setThumbnail(await frameAt(probe.current, (probe.current.duration || 10) * (percent / 100))); } catch { /* ignore */ }
   };
 
-  const reset = () => { setFile(null); setUrl(''); setThumbnail(null); setDuration(0); setTitle(''); setDesc(''); setError(''); probe.current = null; };
+  const reset = () => { setFile(null); setUrl(''); setThumbnail(null); setDuration(0); setIsShort(false); setTitle(''); setDesc(''); setError(''); probe.current = null; };
 
   const putToStorage = (uploadUrl, blob, onProgress, signal, contentType) =>
     // Plain axios on purpose: S3 must NOT receive our Authorization header.
@@ -212,6 +215,7 @@ export default function Upload() {
           thumbnailUrl: pt?.publicUrl || videoPublicUrl,
           duration,
           isPublished: isPublic,
+          isShort,
         });
       } else {
         if (file.size > 100 * 1024 * 1024) throw new Error('This server can only take videos up to 100 MB right now. Try a smaller file.');
@@ -219,6 +223,7 @@ export default function Upload() {
         setStage('Uploading video');
         const fd = new FormData();
         fd.append('title', title.trim()); fd.append('description', description);
+        fd.append('isShort', String(isShort));
         fd.append('videoFile', file); if (thumb) fd.append('thumbnail', thumb);
         const r = await api.post('/videos', fd, { timeout: 0, signal: ctl.signal, onUploadProgress: (e) => e.total && setPct(Math.round((e.loaded / e.total) * 95)) });
         video = r.data.data;
@@ -279,9 +284,16 @@ export default function Upload() {
             </div>
           </div>
 
-          <div>
-            <span className="mb-2 block text-sm font-semibold">Who can watch</span>
-            <Segmented value={isPublic ? 'public' : 'private'} onChange={(v) => setPublic(v === 'public')} options={[{ value: 'public', label: 'Public', icon: <Globe size={15} /> }, { value: 'private', label: 'Only me', icon: <Lock size={15} /> }]} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <span className="mb-2 block text-sm font-semibold">Format</span>
+              <Segmented value={isShort ? 'short' : 'video'} onChange={(v) => setIsShort(v === 'short')} options={[{ value: 'video', label: 'Video', icon: <Video size={15} /> }, { value: 'short', label: 'Short', icon: <Clapperboard size={15} /> }]} />
+              <p className="mt-1.5 text-xs text-mute">Auto-detected for vertical clips up to 2 min.</p>
+            </div>
+            <div>
+              <span className="mb-2 block text-sm font-semibold">Who can watch</span>
+              <Segmented value={isPublic ? 'public' : 'private'} onChange={(v) => setPublic(v === 'public')} options={[{ value: 'public', label: 'Public', icon: <Globe size={15} /> }, { value: 'private', label: 'Only me', icon: <Lock size={15} /> }]} />
+            </div>
           </div>
 
           {error && <p role="alert" className="rounded-xl bg-like/10 px-4 py-3 text-sm font-medium text-like">{error}</p>}

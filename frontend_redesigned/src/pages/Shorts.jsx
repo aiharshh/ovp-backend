@@ -96,10 +96,8 @@ function ShortItem({ v, index, active, near, muted, setMuted, register }) {
 export default function Shorts() {
   useTitle('Shorts');
   const p = usePlayer();
-  const q = useVideoList({ sortBy: 'duration', sortType: 'asc', limit: 30 });
-  const all = flatPages(q.data).filter((v) => v.videoFile && v.duration > 0);
-  const shorts = all.filter((v) => v.duration <= 120);
-  const list = shorts.length >= 3 ? shorts : all;     // not enough 2-minute videos yet: fall back to the shortest videos
+  const q = useVideoList({ isShort: true, sortBy: 'createdAt', sortType: 'desc', limit: 30 });
+  const list = flatPages(q.data).filter((v) => v.videoFile);
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(prefs.shortsMuted);
   const box = useRef(null);

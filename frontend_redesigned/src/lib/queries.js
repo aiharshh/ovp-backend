@@ -42,11 +42,11 @@ export function useFollowingFeed() {
   });
 }
 
-export function useVideoList({ query = '', sortBy = 'createdAt', sortType = 'desc', userId, limit = 12, enabled = true } = {}) {
+export function useVideoList({ query = '', sortBy = 'createdAt', sortType = 'desc', userId, isShort, limit = 12, enabled = true } = {}) {
   const uid = useUid();
   return useInfiniteQuery({
-    queryKey: ['videos', { query, sortBy, sortType, userId, limit }, uid],
-    queryFn: ({ pageParam }) => get('/videos', { page: pageParam, limit, query: query || undefined, sortBy, sortType, userId }),
+    queryKey: ['videos', { query, sortBy, sortType, userId, isShort, limit }, uid],
+    queryFn: ({ pageParam }) => get('/videos', { page: pageParam, limit, query: query || undefined, sortBy, sortType, userId, isShort }),
     initialPageParam: 1,
     getNextPageParam: nextPage,
     enabled,
