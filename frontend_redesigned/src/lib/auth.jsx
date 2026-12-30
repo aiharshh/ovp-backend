@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, get, post, tokens } from './api';
+import { identifyUser } from './analytics';
 
 const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
@@ -29,6 +30,10 @@ export function AuthProvider({ children }) {
     window.addEventListener('auth:logout', onLogout);
     return () => window.removeEventListener('auth:logout', onLogout);
   }, [qc]);
+
+  useEffect(() => {
+    if (ready) identifyUser(user);
+  }, [user, ready]);
 
   const login = useCallback(async (identifier, password) => {
     const id = identifier.trim();

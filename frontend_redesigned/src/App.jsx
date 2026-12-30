@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { trackPage } from './lib/analytics';
 import Layout from './components/Layout';
 import Protected from './components/Protected';
 import { Spinner } from './components/ui';
@@ -26,9 +27,16 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 
 const Loading = () => <div className="grid min-h-[60dvh] place-items-center text-mute"><Spinner size={28} /></div>;
 
+function RouteTracker() {
+  const { pathname, search } = useLocation();
+  useEffect(() => { trackPage(pathname + search); }, [pathname, search]);
+  return null;
+}
+
 export default function App() {
   return (
     <>
+    <RouteTracker />
     <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="login" element={<Auth mode="login" />} />
