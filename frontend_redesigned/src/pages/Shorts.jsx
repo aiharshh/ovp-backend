@@ -125,7 +125,13 @@ export default function Shorts() {
 
   useEffect(() => { if (active >= list.length - 3 && q.hasNextPage && !q.isFetchingNextPage) q.fetchNextPage(); }, [active, list.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const go = useCallback((i) => { box.current?.children[Math.max(0, Math.min(list.length - 1, i))]?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, [list.length]);
+  const go = useCallback((i) => {
+    const root = box.current;
+    if (!root || !list.length) return;
+    const next = Math.max(0, Math.min(list.length - 1, i));
+    setActive(next);
+    root.scrollTo({ top: next * root.clientHeight, behavior: 'smooth' });
+  }, [list.length]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -153,9 +159,10 @@ export default function Shorts() {
           </div>
         ))}
       </div>
-      <div className="absolute right-6 top-1/2 hidden -translate-y-1/2 flex-col gap-3 md:flex">
-        <button className="icon-btn bg-raised" onClick={() => go(active - 1)} disabled={active === 0} aria-label="Previous short"><ChevronUp size={22} /></button>
-        <button className="icon-btn bg-raised" onClick={() => go(active + 1)} disabled={active >= list.length - 1} aria-label="Next short"><ChevronDown size={22} /></button>
+      <div className="absolute right-6 top-1/2 hidden -translate-y-1/2 flex-col items-center gap-3 md:flex">
+        <button type="button" className="icon-btn bg-raised" onClick={() => go(active - 1)} disabled={active === 0} aria-label="Previous short"><ChevronUp size={22} /></button>
+        <span className="text-xs font-semibold tabular-nums text-mute">{active + 1} / {list.length}</span>
+        <button type="button" className="icon-btn bg-raised" onClick={() => go(active + 1)} disabled={active >= list.length - 1} aria-label="Next short"><ChevronDown size={22} /></button>
       </div>
     </div>
   );
