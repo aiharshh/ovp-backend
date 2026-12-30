@@ -21,7 +21,7 @@ export default function Following() {
         <div className="no-scrollbar -mx-4 mb-8 flex gap-4 overflow-x-auto px-4 md:mx-0 md:px-0" aria-label="Channels you follow">
           {channels.map((c) => (
             <Link key={c._id} to={`/c/${c.username}`} className="flex w-[72px] shrink-0 flex-col items-center gap-1.5 text-center">
-              <span className="rounded-full bg-gradient-to-br from-[#FFD23F] via-[#F0368C] to-[#4C6FFF] p-[2.5px]"><span className="block rounded-full bg-bg p-[2px]"><Avatar src={c.avatar} name={c.fullName} size={58} /></span></span>
+              <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FFD23F] via-[#F0368C] to-[#4C6FFF] p-[2.5px]"><span className="inline-flex items-center justify-center rounded-full bg-bg p-[2px]"><Avatar src={c.avatar} name={c.fullName} size={58} /></span></span>
               <span className="w-full truncate text-xs font-semibold">{c.fullName}</span>
             </Link>
           ))}
