@@ -12,9 +12,9 @@ import { useTitle } from '../lib/hooks';
 import { fmtDate, fmtNum, flatPages } from '../lib/format';
 import { useState } from 'react';
 
-function VideosTab({ c, mine }) {
+function VideosTab({ c, mine, isShort = false }) {
   const [sort, setSort] = useState('createdAt');
-  const q = useVideoList({ userId: c._id, sortBy: sort, limit: 12 });
+  const q = useVideoList({ userId: c._id, isShort, sortBy: sort, limit: 12 });
   const videos = flatPages(q.data);
   return (
     <>
@@ -23,7 +23,7 @@ function VideosTab({ c, mine }) {
       </div>
       {q.isLoading ? <div className={GRID}>{Array.from({ length: 4 }, (_, i) => <VideoSkeleton key={i} />)}</div>
         : q.isError ? <ErrorState error={q.error} onRetry={q.refetch} />
-          : videos.length === 0 ? <Empty icon={Video} title="No videos yet" text={mine ? 'Upload your first video and it will appear here.' : `${c.fullName} has not published any videos.`}
+          : videos.length === 0 ? <Empty icon={Video} title={isShort ? 'No shorts yet' : 'No videos yet'} text={mine ? (isShort ? 'Upload a vertical clip to see it here.' : 'Upload your first video and it will appear here.') : `${c.fullName} has not published any ${isShort ? 'shorts' : 'videos'}.`}
             action={mine ? <Link to="/upload" className="btn btn-primary"><Upload size={17} />Upload</Link> : null} />
             : (<><div className={GRID}>{videos.map((v) => <VideoCard key={v._id} video={v} hideOwner />)}</div><LoadMore hasMore={q.hasNextPage} loading={q.isFetchingNextPage} onMore={() => q.fetchNextPage()} /></>)}
     </>
@@ -79,7 +79,7 @@ export default function Channel() {
 
   if (q.isError) return <div className="page"><ErrorState error={q.error} onRetry={q.refetch} title={q.error?.response?.status === 404 ? 'Channel not found' : 'Could not load this channel'} /></div>;
 
-  const tabs = [{ key: 'videos', label: 'Videos' }, { key: 'posts', label: 'Posts' }, { key: 'playlists', label: 'Playlists' }, { key: 'about', label: 'About' }];
+  const tabs = [{ key: 'videos', label: 'Videos' }, { key: 'shorts', label: 'Shorts' }, { key: 'posts', label: 'Posts' }, { key: 'playlists', label: 'Playlists' }, { key: 'about', label: 'About' }];
   const current = tabs.some((t) => t.key === tab) ? tab : 'videos';
 
   return (
@@ -108,8 +108,9 @@ export default function Channel() {
 
         <div className="py-6">
           {!c ? <div className={GRID}>{Array.from({ length: 4 }, (_, i) => <VideoSkeleton key={i} />)}</div>
-            : current === 'videos' ? <VideosTab c={c} mine={mine} />
-              : current === 'posts' ? <PostsTab c={c} mine={mine} />
+            : current === 'videos' ? <VideosTab c={c} mine={mine} isShort={false} />
+              : current === 'shorts' ? <VideosTab c={c} mine={mine} isShort />
+                : current === 'posts' ? <PostsTab c={c} mine={mine} />
                 : current === 'playlists' ? <PlaylistsTab c={c} />
                   : (
                     <div className="mx-auto max-w-xl space-y-3">

@@ -14,7 +14,7 @@ export default function VideoCard({ video, row = false, listId, menu = true, hid
   const ui = useUI();
   if (!video?._id) return null;
   const owner = video.owner || {};
-  const href = `/watch/${video._id}${listId ? `?list=${listId}` : ''}`;
+  const href = video.isShort && !listId ? `/shorts?v=${video._id}` : `/watch/${video._id}${listId ? `?list=${listId}` : ''}`;
   const seen = progress.ratio(video._id);
 
   const items = menu ? [
@@ -29,6 +29,7 @@ export default function VideoCard({ video, row = false, listId, menu = true, hid
       </div>
       {video.duration > 0 && <span className="absolute bottom-1.5 right-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{fmtDur(video.duration)}</span>}
       {video.isPublished === false && <span className="absolute left-1.5 top-1.5 inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold text-white"><Lock size={11} />Private</span>}
+      {video.isShort && video.isPublished !== false && <span className="absolute left-1.5 top-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold text-white">Short</span>}
       {seen > 0 && <span className="absolute inset-x-0 bottom-0 h-1 bg-black/40"><span className="block h-full bg-like" style={{ width: `${seen * 100}%` }} /></span>}
     </Link>
   );

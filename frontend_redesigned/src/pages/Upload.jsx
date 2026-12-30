@@ -233,7 +233,7 @@ export default function Upload() {
       setPct(100); setStage('Done');
       ['videos', 'feed', 'studio', 'stats'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       toast.ok('Your video is live');
-      nav(`/watch/${video._id}`);
+      nav(video.isShort ? `/shorts?v=${video._id}` : `/watch/${video._id}`);
     } catch (e) {
       if (multipartSession) {
         post('/videos/multipart/abort', multipartSession).catch(() => {});

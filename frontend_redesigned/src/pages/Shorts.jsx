@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronDown, ChevronUp, Clapperboard, MessageCircle, Play, Share2, Volume2, VolumeX } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import Like from '../components/Like';
@@ -57,7 +57,7 @@ function ShortItem({ v, index, active, near, muted, setMuted, register }) {
           onTimeUpdate={(e) => { if (bar.current && e.currentTarget.duration) bar.current.style.width = `${(e.currentTarget.currentTime / e.currentTarget.duration) * 100}%`; }} />
       ) : <img src={v.thumbnail} alt="" className="h-full w-full object-contain" />}
 
-      <button className="absolute inset-0" onClick={tap} aria-label="Play or pause" />
+      <button className="absolute inset-0 touch-pan-y" onClick={tap} aria-label="Play or pause" />
       {flash && <span className="pointer-events-none absolute inset-0 grid place-items-center"><span className="grid h-20 w-20 animate-pop place-items-center rounded-full bg-black/50 text-white"><Play size={34} className={flash === 'play' ? 'ml-1 fill-current' : 'hidden'} />{flash === 'pause' && <span className="flex gap-1.5"><i className="h-8 w-2.5 rounded bg-white" /><i className="h-8 w-2.5 rounded bg-white" /></span>}</span></span>}
 
       <button onClick={() => { setMuted((m) => { prefs.shortsMuted = !m; return !m; }); }} className="absolute right-3 top-[calc(0.75rem+env(safe-area-inset-top))] grid h-10 w-10 place-items-center rounded-full bg-black/45 text-white md:top-3" aria-label={muted ? 'Unmute' : 'Mute'}>
@@ -95,9 +95,17 @@ function ShortItem({ v, index, active, near, muted, setMuted, register }) {
 
 export default function Shorts() {
   useTitle('Shorts');
+  const [sp] = useSearchParams();
+  const targetId = sp.get('v');
   const p = usePlayer();
   const q = useVideoList({ isShort: true, sortBy: 'createdAt', sortType: 'desc', limit: 30 });
-  const list = flatPages(q.data).filter((v) => v.videoFile);
+  const targetQ = useVideo(targetId);
+  const list = useMemo(() => {
+    const base = flatPages(q.data).filter((v) => v.videoFile);
+    if (!targetId) return base;
+    const hit = base.find((v) => v._id === targetId) || (targetQ.data?.videoFile ? targetQ.data : null);
+    return hit ? [hit, ...base.filter((v) => v._id !== targetId)] : base;
+  }, [q.data, targetId, targetQ.data]);
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(prefs.shortsMuted);
   const box = useRef(null);
@@ -138,7 +146,7 @@ export default function Shorts() {
 
   return (
     <div className={frame}>
-      <div ref={box} className="snap-feed no-scrollbar h-full overflow-y-auto">
+      <div ref={box} className="snap-feed no-scrollbar h-full touch-pan-y overflow-y-auto">
         {list.map((v, i) => (
           <div key={v._id} data-index={i} className="snap-item flex h-full w-full items-center justify-center">
             <ShortItem v={v} index={i} active={i === active} near={Math.abs(i - active) <= 1} muted={muted} setMuted={setMuted} register={p.setShortsEl} />

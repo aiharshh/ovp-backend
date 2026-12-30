@@ -96,8 +96,10 @@ const getAllVideos = asyncHandler(async (req, res) => {
     // Push the owner details stage!
     // Push the sort stage!
 
-    if (shortFilter !== null) {
-        pipeline.push({ $match: { isShort: shortFilter } });
+    if (shortFilter === true) {
+        pipeline.push({ $match: { isShort: true } });
+    } else if (shortFilter === false) {
+        pipeline.push({ $match: { isShort: { $ne: true } } });
     }
 
     if(userId){

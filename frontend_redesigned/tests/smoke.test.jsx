@@ -60,6 +60,7 @@ const cases = [
   ['/watch/v1', /Sample video title/],
   ['/watch/v1?list=p1', /My Playlist/],
   ['/c/bob', /Bob Builder/],
+  ['/c/bob/shorts', /Bob Builder/],
   ['/c/bob/posts', /Hello community post/],
   ['/c/bob/playlists', /My Playlist/],
   ['/c/bob/about', /Followers/],
