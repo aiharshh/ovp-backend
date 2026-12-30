@@ -21,6 +21,7 @@ export default function Auth({ mode }) {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const inAppBrowser = typeof navigator !== 'undefined' && /LinkedInApp|FBAN|FBAV|Instagram|Line\/|Twitter/i.test(navigator.userAgent);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
 
   const submit = async (e) => {
@@ -58,6 +59,11 @@ export default function Auth({ mode }) {
 
           {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
             <>
+              {inAppBrowser && (
+                <p className="mb-3 rounded-xl border border-warn/40 bg-warn/10 px-3.5 py-2.5 text-xs leading-relaxed text-ink">
+                  Opening in an in-app browser? Tap <strong>•••</strong> → <strong>Open in browser</strong> for 1-click Google Sign-In, or use email below.
+                </p>
+              )}
               <div className="mb-5 flex justify-center">
                 <GoogleLogin
                   onSuccess={async (res) => {
