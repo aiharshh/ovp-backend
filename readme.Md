@@ -5,9 +5,9 @@
 - **⚡ Live Backend API (Render):** [https://twitube-backend-0o2g.onrender.com/api/v1/healthcheck](https://twitube-backend-0o2g.onrender.com/api/v1/healthcheck)
 - **📐 Data Model Architecture:** [Eraser.io Database Diagram](https://app.eraser.io/workspace/Upkenpd5YgWwxvIfculx?origin=share)
 
-A production-grade, full-stack **Online Video Platform (OVP)** and **Social Microblogging** system built around a high-throughput **Node.js, Express v5, MongoDB Atlas, Redis, and AWS S3** backend—featuring **AI Semantic Vector Search**, **0-byte RAM Direct-to-S3 Presigned Uploads**, **Write-Behind View Buffering**, **Cursor-Paginated Feeds**, **Multi-Device Hashed Auth**, **Docker**, and **GitHub Actions CI**.
+A production-grade, full-stack **Online Video Platform (OVP)** and **Social Microblogging** system built around a high-throughput **Node.js, Express v5, MongoDB Atlas, Redis, and AWS S3** backend—featuring **5 MB Chunked S3 Multipart Uploads**, **Google OAuth 2.0 Sign-In**, **Password Reset via Brevo HTTPS API**, **AI Semantic Vector Search**, **Shorts & Posts Feeds**, **Write-Behind View Buffering**, **Dynamic Open Graph Previews**, **Docker**, and **GitHub Actions CI**.
 
-> **Honest Engineering Note:** The entire backend architecture, database modeling, Redis/S3 scaling layers, semantic search pipeline, security hardening, and CI/CD were engineered by **Harsh Hublikar**. The **`frontend_redesigned/`** web client (React, Vite, Tailwind CSS, Vercel Web Analytics) was built with **Claude** to deliver and verify the live full-stack experience end-to-end.
+> **Honest Engineering Note:** The entire backend architecture, database modeling, Redis/S3 scaling layers, OAuth & password-reset flows, semantic search pipeline, security hardening, and CI/CD were engineered by **Harsh Hublikar**. The **`frontend_redesigned/`** web client (React, Vite, Tailwind CSS, TanStack Query, PostHog, Vercel Web Analytics & Speed Insights) was built with **Claude** & AI assistance to deliver and verify the live full-stack experience end-to-end.
 
 ---
 
@@ -17,16 +17,21 @@ A production-grade, full-stack **Online Video Platform (OVP)** and **Social Micr
 - **Database & Vector Search:** MongoDB Atlas (`$vectorSearch` + Aggregation Pipelines), Mongoose (v9), `mongoose-aggregate-paginate-v2`
 - **AI Semantic Search:** Gemini API (`text-embedding-004`, 768-dim embeddings) with automatic regex keyword fallback
 - **Distributed Caching & Queuing:** Upstash Redis (`ioredis`) — Cache-Aside, `SET NX EX` view deduplication, & Write-Behind buffer
-- **Cloud Media Storage:** AWS S3 (`@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner`), Cloudinary SDK, Multer
-- **Auth & Security:** Dual JWT Rotation (SHA-256 hashed multi-device `refreshTokens`), `bcrypt` (10 rounds), `helmet`, `express-rate-limit`
-- **Testing, DevOps & Client:** Vitest + Supertest (`13` tests), ESLint, GitHub Actions CI, non-root Docker (`node:22-alpine`), Vercel (`frontend_redesigned/` + Vercel Web Analytics)
+- **Cloud Media Storage:** AWS S3 (`@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` — Single-PUT & 5 MB Chunked Multipart Uploads), Cloudinary SDK, Multer
+- **Auth, Email & Security:** Google OAuth 2.0 (`google-auth-library` + `@react-oauth/google`), Dual JWT Rotation (SHA-256 hashed multi-device `refreshTokens`), Brevo HTTPS Email API (`nodemailer` fallback) for password resets, `bcrypt` (10 rounds), `helmet`, `express-rate-limit`
+- **Testing, DevOps & Client:** Vitest + Supertest (`18` backend tests + `33` frontend tests), ESLint, GitHub Actions CI, non-root Docker (`node:22-alpine`), Vercel (`frontend_redesigned/`, Dynamic OG serverless `api/og.js`, PostHog, Vercel Web Analytics & Speed Insights)
 
 ---
 
 ## 🏗️ System Design & Engineering Highlights
 
-- **Zero-Buffer Direct-to-S3 Uploads & Pluggable Storage Adapter:**
-  Generates `300s`-expiring **AWS S3 Presigned PUT URLs** (`POST /videos/presigned-url`) with a strict **7-MIME allowlist** (`MP4, MOV, WebM, MKV, JPEG, PNG, WebP`), whitelisted folders, and per-user `<userId>` key scoping—achieving **0-byte server RAM overhead** for media uploads. `confirmDirectVideoUpload` enforces origin + `<userId>` ownership via `isTrustedMediaUrl`. Server-side fallback (`storage.js`) toggles between S3 (`64 KB` chunked `fs.createReadStream`) and Cloudinary with `finally` temp-file cleanup.
+- **Zero-Buffer Direct-to-S3 Single & 5 MB Chunked Multipart Uploads:**
+  - Files `< 10 MB` and thumbnails use `300s`-expiring **AWS S3 Presigned PUT URLs** (`POST /videos/presigned-url`) with a strict **7-MIME allowlist** (`MP4, MOV, WebM, MKV, JPEG, PNG, WebP`), whitelisted folders, and per-user `<userId>` key scoping—achieving **0-byte server RAM overhead**.
+  - Files `>= 10 MB` automatically switch to **5 MB Chunked S3 Multipart Uploads** (`/videos/multipart/start`, `/part-url`, `/complete`, `/abort`) with **3 parallel workers**, automatic per-chunk retries with backoff, and abort cleanup on cancel/error so slow or dropping mobile networks never restart from 0%.
+  - `confirmDirectVideoUpload` verifies S3 object existence (`checkS3ObjectExists`) and `<userId>` ownership via `isTrustedMediaUrl`.
+- **Dedicated Shorts, Videos & Posts Experience:**
+  - Automatically detects vertical clips (`videoHeight > videoWidth && duration <= 120s`) as `isShort: true` on upload (with a creator toggle), routing Shorts to the vertical snap-scroll player (`/shorts`) and filtering `/shorts` & `Channel → Shorts` cleanly while keeping legacy videos (`isShort: { $ne: true }`) intact.
+  - Dedicated `/posts` community feed, mobile-first PWA (`sw.js`), and **Dynamic Open Graph Link Previews** (`frontend_redesigned/api/og.js` + `vercel.json` bot rewrites) so shared `/watch/:id` and `/c/:username` links render actual thumbnails and channel avatars on WhatsApp, LinkedIn, and X.
 - **AI Semantic Vector Search + Graceful Fallback (`GET /videos/semantic-search`):**
   Generates 768-dimension **Gemini `text-embedding-004`** vectors on video publish/update (`select: false` in Mongoose so normal payloads stay lean) and queries **MongoDB Atlas `$vectorSearch`** (`video_vector_index`, cosine similarity, `isPublished: true` filter). Results are cached in Redis (`60s` TTL), and if Gemini or `$vectorSearch` is unavailable, it automatically falls back to ReDoS-safe `$regex` search.
 - **Resilient Redis Caching & Write-Behind View Buffering:**
@@ -55,21 +60,22 @@ A production-grade, full-stack **Online Video Platform (OVP)** and **Social Micr
 │   ├── utils/
 │   │   ├── ApiError.js / ApiResponse.js / asyncHandler.js
 │   │   ├── embeddings.js     # Gemini text-embedding-004 vector generator
+│   │   ├── mailer.js         # Brevo HTTPS API + nodemailer SMTP fallback
 │   │   ├── redis.js          # Cache-Aside, 5m view dedup & INCR/SADD buffer
 │   │   ├── viewFlushWorker.js# 60s atomic batch flusher with failure restore
 │   │   ├── s3.js / cloudinary.js / storage.js
 │   ├── app.js                # Security middleware, rate limiters, routes & error handler
 │   └── index.js              # Entry point, DB boot, worker start & graceful shutdown
 ├── tests/
-│   └── api.test.js           # 13 Vitest + Supertest smoke & security tests
-├── frontend_redesigned/      # React + Vite + Tailwind CSS client (Vercel + Analytics)
+│   └── api.test.js           # 18 Vitest + Supertest smoke & security tests
+├── frontend_redesigned/      # React + Vite + Tailwind CSS client (Vercel, PostHog, Dynamic OG)
 ├── Dockerfile                # Non-root node:22-alpine container image
 └── ovp-backend.postman_collection.json
 ```
 
 ---
 
-## 📡 API Reference (47 Endpoints Across 10 Modules)
+## 📡 API Reference (54 Endpoints Across 10 Modules)
 
 - **🌐 Live Production API:** `https://twitube-backend-0o2g.onrender.com/api/v1`
 - **💻 Local Development API:** `http://localhost:8000/api/v1`
@@ -84,9 +90,12 @@ A production-grade, full-stack **Online Video Platform (OVP)** and **Social Micr
 | :--- | :--- | :--- | :--- |
 | `POST` | `/users/register` | Public | Register user (email/password validation, `finally` temp-file cleanup) |
 | `POST` | `/users/login` | Public (Rate-limited) | Login user, issue Access JWT + hashed multi-device Refresh JWT |
+| `POST` | `/users/google` | Public (Rate-limited) | Verify Google ID token (`google-auth-library`), auto-create/link account & issue JWTs |
+| `POST` | `/users/forgot-password` | Public (Rate-limited) | Generate SHA-256 hashed 15-min reset token & send email via Brevo/SMTP |
+| `POST` | `/users/reset-password` | Public (Rate-limited) | Verify reset token, update password, & clear active `refreshTokens` |
 | `POST` | `/users/logout` | Protected | Revoke **only** the current device's hashed refresh token & clear cookies |
 | `POST` | `/users/refresh-token` | Public | Rotate device refresh token and issue fresh Access & Refresh tokens |
-| `POST` | `/users/change-password` | Protected | Update user password (min 6 chars) |
+| `POST` | `/users/change-password` | Protected | Update password (or set initial password for Google-only accounts) |
 | `GET` | `/users/current-user` | Protected | Fetch authenticated user profile |
 | `PATCH`| `/users/update-account` | Protected | Update full name and validated email |
 | `PATCH`| `/users/avatar` | Protected | Upload new avatar image & delete old asset |
@@ -97,11 +106,15 @@ A production-grade, full-stack **Online Video Platform (OVP)** and **Social Micr
 ### 3. Video Management & Semantic Search
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/videos` | Public | ReDoS-safe search, whitelisted sort, & clamped pagination (`?page=1&limit=10`) |
+| `GET` | `/videos` | Public | ReDoS-safe search, whitelisted sort, `?isShort=true\|false` filter, & clamped pagination |
 | `GET` | `/videos/semantic-search` | Public | AI semantic vector search (`$vectorSearch`) with automatic regex fallback |
 | `POST` | `/videos` | Protected | Upload video + thumbnail via Multer & generate Gemini embedding |
 | `POST` | `/videos/presigned-url` | Protected | Generate 5-minute S3 Presigned PUT URL scoped to `<folder>/<userId>/` |
-| `POST` | `/videos/confirm-upload` | Protected | Verify trusted S3 URL ownership, generate embedding, & save Video |
+| `POST` | `/videos/multipart/start` | Protected | Initiate S3 Multipart Upload session (`uploadId`, `fileKey`, `publicUrl`) |
+| `POST` | `/videos/multipart/part-url` | Protected | Generate 15-minute presigned URL for an individual 5 MB part (`PartNumber`) |
+| `POST` | `/videos/multipart/complete` | Protected | Finalize S3 Multipart Upload (`CompleteMultipartUploadCommand`) |
+| `POST` | `/videos/multipart/abort` | Protected | Abort incomplete S3 Multipart Upload & clean up parts |
+| `POST` | `/videos/confirm-upload` | Protected | Verify S3 object existence & ownership, generate embedding, & save Video (`isShort`, `isPublished`) |
 | `GET` | `/videos/:videoId` | Optional Auth | Video details, owner `subscribersCount`/`isSubscribed`, deduped view, & watchHistory |
 | `PATCH`| `/videos/:videoId` | Protected | Update title, description, or optional thumbnail (regenerates embedding) |
 | `DELETE`| `/videos/:videoId` | Protected | Delete media from S3/Cloudinary + parallel cascade cleanup in MongoDB |
@@ -196,6 +209,14 @@ REDIS_URL=redis://localhost:6379
 
 # Semantic Video Search (Optional - falls back to regex search if omitted)
 GEMINI_API_KEY=your_gemini_api_key
+
+# Google OAuth 2.0 Sign-In
+GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
+
+# Password Reset Email (Brevo HTTPS API preferred on cloud hosts; SMTP fallback)
+BREVO_API_KEY=xkeysib-your_brevo_api_key
+SMTP_USER=your_verified_sender@gmail.com
+SMTP_PASS=your_gmail_app_password_optional
 ```
 
 ---
@@ -211,14 +232,15 @@ GEMINI_API_KEY=your_gemini_api_key
 2. **Run backend server & tests:**
    ```bash
    npm run dev        # Development server
-   npm test           # 13 Vitest + Supertest smoke & security tests
+   npm test           # 18 Vitest + Supertest smoke & security tests
    npm run lint       # ESLint check
    ```
 3. **Run frontend (`frontend_redesigned/`) locally:**
    ```bash
    cd frontend_redesigned
    npm install
-   npm run dev
+   npm run dev        # Vite dev server
+   npm test           # 33 Vitest + Testing Library smoke & interaction tests
    ```
 
 ---
@@ -226,7 +248,7 @@ GEMINI_API_KEY=your_gemini_api_key
 ## 🛡️ Security & Hardening Summary
 
 - **Auth & Multi-Device Sessions:** `bcrypt` (10 rounds), `Authorization: Bearer` header precedence, `HttpOnly` + `Secure` + `SameSite=None` cookies, and **SHA-256 hashed** `refreshTokens` (max 5 active devices).
-- **Injection & Abuse Guards:** Explicit `typeof === "string"` checks (blocking `$ne` NoSQL operator injection), ReDoS-safe `escapeRegex`, `16 KB` JSON payload caps, `helmet` headers, explicit `CORS_ORIGIN` callback (no fail-open `*`), and proxy-aware rate limiting (`300 req/15m` API, `5 failed req/15m` login with `skipSuccessfulRequests: true`).
+- **Injection & Abuse Guards:** Explicit `typeof === "string"` checks (blocking `$ne` NoSQL operator injection), ReDoS-safe `escapeRegex`, `16 KB` JSON payload caps, `helmet` headers, explicit `CORS_ORIGIN` callback returning `403 ApiError` (no fail-open `*`), and proxy-aware rate limiting (`300 req/15m` API, `5 failed req/15m` login with `skipSuccessfulRequests: true`, `20 req/15m` on `/register`, `/google`, `/forgot-password`, and `/reset-password`).
 - **Data Integrity & Privacy:** Compound unique `partialFilterExpression` indexes on `Like`, unique `{ subscriber, channel }` index on `Subscription`, strict private-video access controls, S3 key scoping (`<folder>/<userId>/`), and `E11000` $\rightarrow$ `409 Conflict` error mapping.
 
 ---
@@ -235,4 +257,5 @@ GEMINI_API_KEY=your_gemini_api_key
 
 **Harsh Hublikar**  
 - GitHub: [@aiharshh](https://github.com/aiharshh)
+- LinkedIn: [linkedin.com/in/harshhublikar](https://linkedin.com/in/harshhublikar/)
 - Live App: [ovp-backend.vercel.app](https://ovp-backend.vercel.app)
