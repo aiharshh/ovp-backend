@@ -164,8 +164,8 @@ export function ActionMenu({ items, label = 'More actions', align = 'right', cla
   const visible = items.filter(Boolean);
   if (!visible.length) return null;
   return (
-    <div ref={box} className={cx('relative', className)}>
-      <button className={trigger ? 'rounded-full' : 'icon-btn h-9 w-9'} aria-label={label} aria-haspopup="menu" aria-expanded={open}
+    <div ref={box} className={cx('relative inline-flex items-center', className)}>
+      <button className={trigger ? 'inline-flex items-center justify-center rounded-full' : 'icon-btn h-9 w-9'} aria-label={label} aria-haspopup="menu" aria-expanded={open}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen((o) => !o); }}>
         {trigger || icon || <MoreVertical size={18} />}
       </button>
